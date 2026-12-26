@@ -1,0 +1,162 @@
+// Computer controlled fighters. They pick a target, keep away from the
+// water, use their powers when the situation fits and make mistakes at a
+// rate that depends on difficulty.
+
+const LEVELS = {
+  easy: { react: 0.42, attackRate: 0.35, powerChance: 0.35, edgeCare: 0.7, block: 0.1 },
+  normal: { react: 0.24, attackRate: 0.6, powerChance: 0.6, edgeCare: 0.9, block: 0.35 },
+  hard: { react: 0.12, attackRate: 0.85, powerChance: 0.85, edgeCare: 1.0, block: 0.6 },
+};
+
+export class AI {
+  constructor(f, match, difficulty = 'normal') {
+    this.f = f; this.m = match;
+    this.L = LEVELS[difficulty] || LEVELS.normal;
+    this.thinkT = Math.random() * 0.3;
+    this.target = null;
+    this.intent = {};
+    this.strafe = Math.random() < 0.5 ? 1 : -1;
+    this.holdP2 = 0;
+    this.wander = Math.random() * 6.28;
+    this.retargetT = 0;
+  }
+
+  think(dt) {
+    const f = this.f, m = this.m;
+    const it = this.intent;
+    // one-shot buttons are released every frame
+    it.jump = false; it.attack = false; it.p1 = false; it.p2 = false;
+    if (this.holdP2 > 0) {
+      this.holdP2 -= dt;
+      it.p2Held = this.holdP2 > 0;
+      if (this.target) { const dx = this.target.pos.x - f.pos.x, dz = this.target.pos.z - f.pos.z; const d = Math.hypot(dx, dz) || 1; it.mx = dx / d * 0.3; it.mz = dz / d * 0.3; }
+      return it;
+    }
+    it.p2Held = false;
+    // dodge a Ground Smash by jumping just as the hole opens
+    for (const o of m.fighters) {
+      const sm = o.data.smash;
+      if (!sm || o === f || sm.dodged?.has(f)) continue;
+      if (sm.t > 0.36 && sm.t < 0.5 && Math.hypot(f.pos.x - sm.pos.x, f.pos.z - sm.pos.z) < sm.holeR + 0.4) {
+        sm.dodged = sm.dodged || new Set();
+        sm.dodged.add(f);
+        if (Math.random() < this.L.block + 0.15 && f.state === 'normal') it.jump = true;
+      }
+    }
+    this.thinkT -= dt;
+    if (this.thinkT > 0) return it;
+    this.thinkT = this.L.react * (0.6 + Math.random() * 0.8);
+    if (f.state !== 'normal') { it.mx = 0; it.mz = 0; return it; }
+
+    // ---- choose a target (prefer close ones, a little bias toward the human)
+    this.retargetT -= this.L.react;
+    if (!this.target || this.target.out || this.retargetT <= 0) {
+      let best = null, bs = Infinity;
+      for (const o of m.fighters) {
+        if (o === f || o.out || o.state === 'dying') continue;
+        const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
+        const score = d - (o.isPlayer ? 2.5 : 0) + Math.random() * 3 - o.damage * 0.01;
+        if (score < bs) { bs = score; best = o; }
+      }
+      this.target = best;
+      this.retargetT = 2 + Math.random() * 3;
+    }
+    const tg = this.target;
+
+    let gx = 0, gz = 0; // desired direction
+    // ---- the Reaper hunts for his scythe first
+    if (f.def.id === 'reaper' && !f.data.hasScythe && m.scythe.obj) {
+      const p = m.scythe.pos;
+      gx = p.x - f.pos.x; gz = p.z - f.pos.z;
+    } else if (tg) {
+      const dx = tg.pos.x - f.pos.x, dz = tg.pos.z - f.pos.z;
+      const d = Math.hypot(dx, dz) || 1;
+      const nx = dx / d, nz = dz / d;
+      const want = this.preferredRange();
+      if (d > want + 0.4) { gx = nx; gz = nz; }
+      else if (d < want - 0.6) { gx = -nx; gz = -nz; }
+      // circle a little so fights don't look robotic
+      gx += -nz * this.strafe * 0.35; gz += nx * this.strafe * 0.35;
+      if (Math.random() < 0.1) this.strafe *= -1;
+      this.decide(tg, d);
+    } else {
+      this.wander += 0.5;
+      gx = Math.cos(this.wander); gz = Math.sin(this.wander);
+    }
+
+    // ---- hazards: hole, vortex, edges
+    const away = (px, pz, r, strength) => {
+      const dx = f.pos.x - px, dz = f.pos.z - pz;
+      const d = Math.hypot(dx, dz);
+      if (d < r) { gx += (dx / (d || 1)) * strength; gz += (dz / (d || 1)) * strength; }
+    };
+    for (const o of m.fighters) {
+      if (o.data.vortex && o.data.vortex.active && o !== f) away(o.data.vortex.pos.x, o.data.vortex.pos.z, 4.5, 3);
+      if (o.data.smash && o !== f) away(o.data.smash.pos.x, o.data.smash.pos.z, 5.5, 4);
+    }
+    const r = Math.hypot(f.pos.x, f.pos.z);
+    const h = m.terrain.heightAt(f.pos.x, f.pos.z);
+    if ((r > 12 || h < m.terrain.water + 0.7) && Math.random() < this.L.edgeCare) { gx -= f.pos.x / r * 2; gz -= f.pos.z / r * 2; }
+
+    const len = Math.hypot(gx, gz);
+    it.mx = len > 0.05 ? gx / len : 0;
+    it.mz = len > 0.05 ? gz / len : 0;
+    return it;
+  }
+
+  preferredRange() {
+    const id = this.f.def.id;
+    if (id === 'blaze' && this.f.cooldowns[0] <= 0) return 6;
+    if (id === 'reaper' && this.f.data.hasScythe) return 1.6;
+    return 1.15;
+  }
+
+  decide(tg, d) {
+    const f = this.f, it = this.intent, L = this.L;
+    const id = f.def.id;
+    const facing = (() => {
+      let a = Math.atan2(tg.pos.x - f.pos.x, tg.pos.z - f.pos.z) - f.yaw;
+      a = Math.atan2(Math.sin(a), Math.cos(a));
+      return Math.abs(a) < 0.7;
+    })();
+    const usePower = () => Math.random() < L.powerChance;
+    const enemiesNear = (rad) => this.m.fighters.filter((o) => o !== f && !o.out && o.state !== 'dying' && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < rad).length;
+
+    if (id === 'reaper' && f.data.hasScythe) {
+      if (f.cooldowns[0] <= 0 && d < 4.5 && usePower()) { it.p1 = true; return; }
+      if (f.cooldowns[1] <= 0 && d < 3 && (tg.action || this.incomingFire()) && Math.random() < L.block * 2) { it.p2 = true; return; }
+    }
+    if (id === 'chain') {
+      if (f.cooldowns[0] <= 0 && enemiesNear(6) >= 1 && usePower()) { it.p1 = true; return; }
+      if (f.cooldowns[1] <= 0 && d > 3.5 && d < 10.5 && usePower()) {
+        it.p2 = true;
+        this.holdP2 = 0.18 + (d - 1.4) / 13 + 0.02;
+        it.p2Held = true;
+        return;
+      }
+    }
+    if (id === 'blaze') {
+      if (f.cooldowns[0] <= 0 && d > 2.5 && d < 15 && usePower()) { it.p1 = true; return; }
+      if (f.cooldowns[1] <= 0 && d > 3.5 && d < 9 && usePower() && Math.random() < 0.5) { it.p2 = true; return; }
+    }
+    if (id === 'zip') {
+      if (f.cooldowns[1] <= 0 && enemiesNear(4.5) >= 1 && usePower() && Math.random() < 0.6) { it.p2 = true; return; }
+      if (f.cooldowns[0] <= 0 && d > 2 && d < 7 && usePower() && Math.random() < 0.6) { it.p1 = true; return; }
+    }
+    if (d < 1.7 && Math.random() < L.attackRate) { it.attack = true; return; }
+    if (tg.onGround === false && d < 2.5 && Math.random() < 0.3) it.jump = true;
+    if (this.incomingFire() && Math.random() < L.block) it.jump = true;
+    void facing;
+  }
+
+  incomingFire() {
+    const f = this.f;
+    for (const p of this.m.projectiles) {
+      if (p.owner === f || p.dead) continue;
+      const dx = f.pos.x - p.pos.x, dz = f.pos.z - p.pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 6 && (dx * p.vel.x + dz * p.vel.z) > 0) return true;
+    }
+    return false;
+  }
+}

@@ -1,0 +1,673 @@
+import * as THREE from 'three';
+import { GroundSmash, TentacleShield, Vortex, ChainLine, ChainWrap, ShockRing, Fireball, Lightning, makeScythe, getGlowTex, decalGeometry } from '../fx/vfx.js';
+import { Burst } from '../fx/vfx.js';
+void getGlowTex;
+
+const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+
+let _flameTex = null;
+function flameTex() {
+  if (_flameTex) return _flameTex;
+  const W = 64, H = 128, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  // teardrop: round at the bottom, pointed at the top
+  const g = ctx.createRadialGradient(W / 2, H * 0.72, 2, W / 2, H * 0.72, W * 0.5);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(W / 2, 4);
+  ctx.bezierCurveTo(W * 0.62, H * 0.35, W * 0.98, H * 0.55, W * 0.82, H * 0.86);
+  ctx.bezierCurveTo(W * 0.7, H * 1.0, W * 0.3, H * 1.0, W * 0.18, H * 0.86);
+  ctx.bezierCurveTo(W * 0.02, H * 0.55, W * 0.38, H * 0.35, W / 2, 4);
+  ctx.fill();
+  _flameTex = new THREE.CanvasTexture(cv);
+  return _flameTex;
+}
+
+// ============================================================ helpers
+function nearestEnemy(f, range = 99, cone = Math.PI) {
+  let best = null, bd = range;
+  for (const o of f.match.fighters) {
+    if (o === f || o.out || o.state === 'dying' || o.state === 'respawn') continue;
+    const dx = o.pos.x - f.pos.x, dz = o.pos.z - f.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > bd) continue;
+    let a = Math.atan2(dx, dz) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a));
+    if (Math.abs(a) > cone) continue;
+    bd = d; best = o;
+  }
+  return best;
+}
+
+function randomLandSpot(m, awayFrom, minDist) {
+  for (let i = 0; i < 200; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.random() * 11.5;
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (m.terrain.heightAt(x, z) < Math.max(0.8, m.terrain.water + 0.45)) continue;
+    if (awayFrom && Math.hypot(x - awayFrom.x, z - awayFrom.z) < minDist) continue;
+    if (m.colliders.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 1)) continue;
+    return v3(x, m.terrain.heightAt(x, z), z);
+  }
+  return v3(0, m.terrain.heightAt(0, 0), 0);
+}
+
+// ============================================================ REAPER (the weakest one)
+function attachScythe(f) {
+  if (f.data.scytheMesh) return;
+  const s = makeScythe();
+  s.scale.setScalar(0.85);
+  // grip: shaft runs across the fist, blade up and forward
+  s.rotation.set(Math.PI / 2, 0, 0);
+  s.position.set(0, -0.02, -0.25);
+  f.rig.arms.r.hand.add(s);
+  s.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  f.data.scytheMesh = s;
+  f.data.hasScythe = true;
+  f.data.scytheT = 20; // the scythe only holds together for a while
+}
+function dropScythe(f) {
+  if (!f.data.scytheMesh) return;
+  f.data.scytheMesh.parent.remove(f.data.scytheMesh);
+  f.data.scytheMesh = null;
+  f.data.hasScythe = false;
+  f.match.scythe.cooldown = 6;
+}
+
+function captureInHole(victim, smash, strong, attacker) {
+  const m = victim.match;
+  if (victim.action) victim.endAction();
+  victim.state = 'holefall';
+  victim.data.holeScale = 1;
+  victim.vel.set(0, 0, 0);
+  victim.setExpression('scared');
+  const center = smash.pos.clone();
+  let t = 0;
+  m.sfx('fall', victim.pos);
+  victim.motion = (f, dt) => {
+    t += dt;
+    // drift toward the middle of the ring and sink
+    const dx = f.pos.x - center.x, dz = f.pos.z - center.z, dd = Math.hypot(dx, dz) || 1;
+    const ringMid = (smash.P + smash.holeR * 0.8) / 2;
+    f.pos.x += (dx / dd) * (ringMid - dd) * Math.min(1, dt * 2);
+    f.pos.z += (dz / dd) * (ringMid - dd) * Math.min(1, dt * 2);
+    f.pos.y -= dt * (1.0 + t * 9);
+    f.spin += dt * 9;
+    f.data.holeScale = Math.max(0.4, 1 - t * 0.5);
+    if (t > 0.8) {
+      victim.motion = null;
+      if (strong) {
+        victim.hearts = 0;
+        m.particles.smoke(center.clone().setY(center.y + 0.3), '#5a1f6e', 14, 1.6);
+        m.announce(`${victim.name} fell into the deep hole!`, '#ff3d6e');
+        m.onHeartLost(victim, 'hole');
+        victim.state = 'dying';
+        victim.respawnT = 0.6;
+        victim.hideVisuals();
+      } else {
+        victim.hearts = Math.max(0, victim.hearts - 1);
+        m.onHeartLost(victim, 'hole');
+        if (victim.hearts <= 0) { victim.state = 'dying'; victim.respawnT = 0.6; victim.hideVisuals(); return; }
+        // fling far away across the island
+        const target = randomLandSpot(m, center, 11);
+        const T = 1.7;
+        f.pos.y = center.y - 0.2;
+        f.vel.set((target.x - f.pos.x) / T, 0, (target.z - f.pos.z) / T);
+        f.vel.y = (target.y - f.pos.y + 0.5 * 28 * 0.55 * T * T) / T;
+        f.state = 'flung';
+        f.data.holeScale = 1;
+        f.spinRate = 11;
+        m.sfx('boing', f.pos);
+        m.particles.dust(center, 12, 1.2, '#7a6a58');
+        f.motion = (ff, ddt) => {
+          ff.vel.y -= 28 * 0.55 * ddt;
+          ff.pos.addScaledVector(ff.vel, ddt);
+          ff.spin += ff.spinRate * ddt;
+          const g = m.terrain.heightAt(ff.pos.x, ff.pos.z);
+          if (ff.vel.y < 0 && ff.pos.y <= g) {
+            ff.pos.y = g; ff.vel.set(0, 0, 0); ff.onGround = true;
+            ff.motion = null; ff.state = 'hitstun'; ff.hitstun = 0.5; ff.spin = 0;
+            m.particles.dust(ff.pos, 12, 1.2);
+            m.sfx('thud', ff.pos);
+            m.shake(0.2, 0.25);
+          }
+        };
+      }
+    }
+  };
+}
+
+const REAPER = {
+  id: 'reaper', name: 'Reaper', title: 'The Weakest... until he finds his scythe',
+  color: '#7b3fe4', scarfColor2: '#2a1240', speed: 6.6, weight: 0.85, jump: 10.2, dmg: 2.5, scale: 0.94, thin: true,
+  attackStyle: 'scythe', flipDir: 1,
+  blurb: 'Super weak with bare fists. Grab the glowing scythe to unlock his powers.',
+  powers: [
+    {
+      name: 'Ground Smash', key: 'smash', cd: 10, locked: (f) => !f.data.hasScythe,
+      desc: 'Slam the scythe down. Cracks open a hole. Weak: they lose a heart and fly away. Strong: they are out!',
+      use(f, m) {
+        if (!f.data.hasScythe) { m.sfx('locked', f.pos); f.cooldowns[0] = 0.5; return; }
+        f.cooldowns[0] = this.cd;
+        f.aimAssist(6, 1.2);
+        f.startAction('groundSmash', {
+          events: [
+            [0.05, () => m.sfx('charge', f.pos)],
+            [0.5, () => {
+              const p = f.pos.clone();
+              p.y = m.terrain.heightAt(p.x, p.z);
+              const strong = Math.random() < 0.22;
+              const smash = m.fx.add(new GroundSmash(m.fx, p, { radius: 5.0, holeRadius: 3.9, strong, pillarRadius: 0.75 }));
+              smash.owner = f;
+              smash.captured = new Set();
+              f.data.smash = smash;
+              m.shake(0.7, 0.5);
+              m.sfx('crack', p);
+              m.particles.dust(p, 18, 1.6, '#8d7b60');
+              m.fx.add(new Burst(m.fx, p.clone().setY(p.y + 0.4), { color: strong ? '#ff3d6e' : '#ffb02e', size: 2.2, dur: 0.3 }));
+              m.announce(strong ? 'MEGA SMASH!!' : 'Weak smash!', strong ? '#ff3d6e' : '#ffb02e');
+            }],
+          ],
+        });
+      },
+    },
+    {
+      name: 'Swing Shield', key: 'shield', cd: 7, locked: (f) => !f.data.hasScythe,
+      desc: 'Swing the scythe and a wall of tentacles rises up and blocks attacks from the front.',
+      use(f, m) {
+        if (!f.data.hasScythe) { m.sfx('locked', f.pos); f.cooldowns[1] = 0.5; return; }
+        f.cooldowns[1] = this.cd;
+        f.startAction('shieldSwing', {
+          events: [[0.14, () => {
+            const sh = m.fx.add(new TentacleShield(m.fx, f, 3.2));
+            f.data.shield = sh;
+            m.sfx('tentacle', f.pos);
+          }]],
+        });
+      },
+    },
+  ],
+  tick(f, dt) {
+    if (f.data.hasScythe && f.match.phase === 'fight') {
+      f.data.scytheT -= dt;
+      if (f.data.scytheT <= 0 && !f.action) {
+        f.match.particles.smoke(f.jointWorld('rHand'), '#6a4a8a', 8, 0.8);
+        f.match.announce('The scythe crumbled to dust!', '#c79bff');
+        f.match.sfx('locked', f.pos);
+        dropScythe(f);
+      }
+    }
+    const sh = f.data.shield;
+    f.data.shieldUp = !!(sh && sh.up);
+    if (sh && !sh.up && sh.t > sh.dur + 0.3) f.data.shield = null;
+    // scythe edge glows brighter right after a power
+    if (f.data.scytheMesh) {
+      const g = f.data.scytheMesh.userData.glow;
+      g.color.setHSL(0.78, 1, 0.6 + Math.sin(f.t * 6) * 0.1);
+    }
+    // hole capture
+    const s = f.data.smash;
+    if (s) {
+      const r = s.holeRadiusNow;
+      if (r > 0.6) {
+        for (const o of f.match.fighters) {
+          if (o === f || o.out || s.captured.has(o)) continue;
+          if (!['normal', 'hitstun', 'stunned', 'trapped'].includes(o.state)) continue;
+          if (!o.onGround && o.pos.y > f.match.terrain.heightAt(o.pos.x, o.pos.z) + 0.6) continue;
+          if (o.invuln > 0) continue;
+          const dd = Math.hypot(o.pos.x - s.pos.x, o.pos.z - s.pos.z);
+          if (dd < r * 0.88 && dd > s.P + 0.15) {
+            s.captured.add(o);
+            captureInHole(o, s, s.strong, f);
+          }
+        }
+      }
+      // stand on the pillar while the hole is open
+      f.data.rooted = s.holeOpen > 0.05 || (s.t > 0.45 && s.t < 1);
+      if (f.data.rooted) { f.pos.x = s.pos.x; f.pos.z = s.pos.z; f.vel.x = 0; f.vel.z = 0; }
+      if (s.t > 4) { f.data.smash = null; f.data.rooted = false; }
+    }
+  },
+  onHeartLost(f) { dropScythe(f); if (f.data.shield) f.data.shield.t = f.data.shield.dur; },
+  attach: attachScythe,
+};
+
+// ============================================================ CHAIN FLIP
+function chainAccessory(rig) {
+  const link = new THREE.TorusGeometry(0.045, 0.014, 5, 10);
+  const mat = new THREE.MeshStandardMaterial({ color: '#a7b0bd', metalness: 0.85, roughness: 0.3 });
+  for (const side of ['l', 'r']) {
+    const coil = new THREE.Group();
+    for (let i = 0; i < 9; i++) {
+      const m = new THREE.Mesh(link, mat);
+      const a = (i / 9) * Math.PI * 2;
+      m.position.set(Math.cos(a) * 0.075, -0.18 - i * 0.012, Math.sin(a) * 0.075);
+      m.rotation.set(i % 2 ? Math.PI / 2 : 0, -a, 0.3);
+      coil.add(m);
+    }
+    rig.arms[side].el.add(coil);
+  }
+}
+
+const CHAIN = {
+  id: 'chain', name: 'Chain Flip', title: 'Backflips that shake the world',
+  color: '#2fa3e6', scarfColor2: '#0f4a73', speed: 7.0, weight: 1.05, jump: 10.6, dmg: 4.2, scale: 1.0,
+  attackStyle: 'fists', idle: 'chain', flipDir: -1,
+  blurb: 'Backflip to shake the whole island. Throw his chain to trap anyone nearby.',
+  powers: [
+    {
+      name: 'Backflip Quake', key: 'quake', cd: 8,
+      desc: 'A huge backflip. When he lands the whole island shakes and everyone standing gets dizzy.',
+      use(f, m) {
+        if (!f.onGround) return;
+        f.cooldowns[0] = this.cd;
+        f.vel.y = 12.5; f.vel.x *= 0.3; f.vel.z *= 0.3;
+        f.onGround = false;
+        f.data.quakePending = true;
+        m.sfx('jump', f.pos, 0.8);
+        f.startAction('backflip', {
+          keys: [[0, { lhF: 1.6, lk: 2.2, rhF: 1.6, rk: 2.2, lsF: 1.2, rsF: 1.2, le: 1.5, re: 1.5, lean: 0.4 }], [2, { lhF: 1.6, lk: 2.2, rhF: 1.6, rk: 2.2, lsF: 1.2, rsF: 1.2, le: 1.5, re: 1.5, lean: 0.4 }]],
+          len: 2.5, cancelOnLand: true, airOk: true,
+          onUpdate: (ff, dt, t) => { ff.data.flipAngle = -Math.min(1, t / 0.78) * Math.PI * 2; },
+          onEnd: (ff) => { ff.data.flipAngle = undefined; },
+        });
+      },
+    },
+    {
+      name: 'Chain Slam', key: 'chain', cd: 7, holdable: true,
+      desc: 'Tap: slam the chain down close (careful, it can pull you in too!). Hold: aim and throw it far, then hold on.',
+      use(f, m) {
+        // begin aiming; released in held()
+        f.data.aim = { t: 0, dist: 1.4 };
+        f.data.rooted = true;
+        f.startAction('aim', {
+          keys: [[0, { rsF: -0.4, rsO: 0.6, re: 1.4, twist: 0.6, lsF: 1.1, le: 1.0 }], [9, { rsF: -0.4, rsO: 0.6, re: 1.4, twist: 0.6, lsF: 1.1, le: 1.0 }]],
+          len: 9, moveMult: 0,
+          onEnd: (ff) => { if (ff.data.aim) { ff.data.aim = null; ff.data.rooted = false; } },
+        });
+        if (!f.data.reticle) {
+          const ret = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 32), new THREE.MeshBasicMaterial({ color: '#cfe3ff', transparent: true, opacity: 0.9, depthWrite: false }));
+          ret.rotation.x = -Math.PI / 2;
+          ret.renderOrder = 4;
+          f.data.reticle = ret;
+          m.scene.add(ret);
+        }
+        f.data.reticle.visible = true;
+      },
+      held(f, m, intent) {
+        const aim = f.data.aim;
+        if (!aim) return;
+        aim.t += m.dt;
+        // turning while aiming
+        if (Math.abs(intent.mx || 0) + Math.abs(intent.mz || 0) > 0.2) f.targetYaw = Math.atan2(intent.mx, intent.mz);
+        if (aim.t > 0.18) aim.dist = Math.min(11, aim.dist + m.dt * 13);
+        const p = f.pos.clone().addScaledVector(f.forward(), aim.dist);
+        p.y = Math.max(m.terrain.heightAt(p.x, p.z), 0) + 0.06;
+        f.data.reticle.position.copy(p);
+        f.data.reticle.scale.setScalar(1 + Math.sin(f.t * 12) * 0.08);
+        f.data.reticle.material.color.set(m.terrain.isLand(p.x, p.z, 0.2) ? '#cfe3ff' : '#ff6b6b');
+        if (!intent.p2Held) {
+          const quick = aim.t < 0.2;
+          f.data.aim = null;
+          f.data.reticle.visible = false;
+          f.endAction();
+          f.cooldowns[1] = CHAIN.powers[1].cd;
+          if (quick) slamClose(f, m); else throwChain(f, m, p);
+        }
+      },
+    },
+  ],
+  onLand(f) {
+    if (!f.data.quakePending) return;
+    f.data.quakePending = false;
+    f.data.flipAngle = undefined;
+    const m = f.match;
+    m.shake(1.1, 0.9);
+    m.sfx('quake', f.pos);
+    m.fx.add(new ShockRing(m.fx, f.pos, { radius: 10, color: '#fff2c8', duration: 0.8, width: 0.35 }));
+    m.fx.add(new ShockRing(m.fx, f.pos, { radius: 5.5, color: '#f4ecd8', duration: 0.5, width: 0.35, dust: false }));
+    m.particles.dust(f.pos, 24, 1.8);
+    m.quakeT = 0.9;
+    f.landT = 0.2;
+    for (const o of m.fighters) {
+      if (o === f || o.out || !o.onGround) continue;
+      const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
+      if (d < 5.5) m.hit(f, o, { dmg: 7, kb: 6, up: 0.9, dir: o.pos.clone().sub(f.pos), stun: 0, noBlock: true });
+      o.stun(1.1);
+    }
+  },
+  tick(f, dt) {
+    const m = f.match;
+    // vortex physics
+    const vx = f.data.vortex;
+    if (vx) {
+      if (!vx.active) {
+        f.data.vortex = null;
+        if (f.data.chainLine) { f.data.chainLine.dispose(); f.data.chainLine = null; }
+        f.data.rooted = false;
+        if (f.action && f.action.name === 'hold') f.endAction();
+      } else {
+        for (const o of m.fighters) {
+          if (o.out || o.invuln > 0) continue;
+          if (o === f && (!vx.selfRisk || vx.t < 0.45)) continue;
+          if (o.t < (o.trapImmuneUntil || 0)) continue;
+          if (!['normal', 'hitstun', 'stunned'].includes(o.state)) continue;
+          const dx = vx.pos.x - o.pos.x, dz = vx.pos.z - o.pos.z;
+          const d = Math.hypot(dx, dz);
+          if (d > vx.radius) continue;
+          if (d < 0.75) {
+            if (o.trap(2.6)) {
+              m.fx.add(new ChainWrap(m.fx, o, 2.6));
+              m.sfx('clank', o.pos);
+              m.announce(o === f ? `${f.name} trapped himself!` : `${o.name} is trapped!`, '#9fd2ff');
+              o.pos.x = vx.pos.x; o.pos.z = vx.pos.z;
+            }
+            continue;
+          }
+          const pull = 3 + (1 - d / vx.radius) * 9;
+          o.vel.x += (dx / d) * pull * dt * 6;
+          o.vel.z += (dz / d) * pull * dt * 6;
+          const sp = Math.hypot(o.vel.x, o.vel.z);
+          const max = pull + 2;
+          if (sp > max) { o.vel.x *= max / sp; o.vel.z *= max / sp; }
+        }
+      }
+    }
+  },
+  accessory: chainAccessory,
+};
+
+function slamClose(f, m) {
+  f.startAction('slamDown', {
+    events: [[0.14, () => {
+      const p = f.pos.clone().addScaledVector(f.forward(), 1.2);
+      p.y = m.terrain.heightAt(p.x, p.z);
+      const vx = m.fx.add(new Vortex(m.fx, p, { radius: 3.4, duration: 2.2 }));
+      vx.selfRisk = true;
+      f.data.vortex = vx;
+      m.shake(0.35, 0.25);
+      m.sfx('clank', p);
+      m.particles.dust(p, 10, 1);
+    }]],
+  });
+}
+
+function throwChain(f, m, target) {
+  const m2 = m;
+  f.data.rooted = true;
+  const tip = f.jointWorld('rHand').clone();
+  let flying = true;
+  f.startAction('throwR', {
+    events: [[0.22, () => {
+      m2.sfx('whoosh', f.pos);
+      const start = f.jointWorld('rHand').clone();
+      const line = new ChainLine(m2.fx, () => f.jointWorld('rHand'), () => tip, { sag: 0.4 });
+      m2.fx.add(line);
+      f.data.chainLine = line;
+      let t = 0;
+      const fly = {
+        update(dt) {
+          t += dt;
+          const k = Math.min(1, t / 0.3);
+          tip.lerpVectors(start, target, k);
+          tip.y += Math.sin(k * Math.PI) * 1.6;
+          if (k >= 1 && flying) {
+            flying = false;
+            const vx = m2.fx.add(new Vortex(m2.fx, target, { radius: 3.3, duration: 2.6 }));
+            vx.selfRisk = false;
+            f.data.vortex = vx;
+            m2.shake(0.3, 0.2);
+            m2.sfx('clank', target);
+            m2.particles.dust(target, 10, 1);
+            if (!m2.terrain.isLand(target.x, target.z, 0)) { m2.particles.splash(target.clone().setY(0), 0.4); }
+            return false;
+          }
+          return true;
+        },
+      };
+      m2.fx.add(fly);
+    }]],
+    onEnd: (ff) => {
+      // keep holding the chain while the vortex lasts
+      if (ff.data.vortex || flying) {
+        ff.startAction('hold', {
+          keys: [[0, { rsF: 1.2, re: 0.3, lsF: 1.2, le: 0.4, lean: -0.35, lhF: 0.7, lk: 0.6, rhF: -0.5, rk: 0.2, hipY: -0.12 }], [5, { rsF: 1.2, re: 0.3, lsF: 1.2, le: 0.4, lean: -0.35, lhF: 0.7, lk: 0.6, rhF: -0.5, rk: 0.2, hipY: -0.12 }]],
+          len: 3.2,
+          onEnd: (f3) => { f3.data.rooted = false; },
+        });
+      } else ff.data.rooted = false;
+    },
+  });
+}
+
+// ============================================================ BLAZE
+function flameHair(rig) {
+  // a small tongue of fire licking up from the top of the head
+  const mk = (color, sx, sy, y) => {
+    const m = new THREE.SpriteMaterial({ map: flameTex(), color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    const s = new THREE.Sprite(m);
+    s.position.set(0, y, -0.03);
+    s.scale.set(sx, sy, 1);
+    rig.head.add(s);
+    return s;
+  };
+  rig.userFlame = mk('#ff5a12', 0.32, 0.5, 0.48);
+  rig.userFlameCore = mk('#ffd27a', 0.16, 0.28, 0.4);
+  // little ink spikes for hair
+  const ink = new THREE.MeshStandardMaterial({ color: '#17171c', roughness: 0.4 });
+  for (let i = 0; i < 5; i++) {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.2, 6), ink);
+    const a = (i / 4 - 0.5) * 1.3;
+    c.position.set(Math.sin(a) * 0.17, 0.27, Math.cos(a) * 0.02 - 0.03);
+    c.rotation.z = -a * 0.8;
+    rig.head.add(c);
+  }
+}
+
+const BLAZE = {
+  id: 'blaze', name: 'Blaze', title: 'Hot headed and proud of it',
+  color: '#ff5a2c', scarfColor2: '#ffc23d', speed: 7.2, weight: 1.0, jump: 10.6, dmg: 4.4, scale: 1.0,
+  attackStyle: 'fists', idle: 'blaze', flipDir: 1,
+  blurb: 'Throws fireballs from far away and rockets into the air for a fiery landing.',
+  powers: [
+    {
+      name: 'Fireball', key: 'fire', cd: 2.8,
+      desc: 'Throw a fireball straight ahead.',
+      use(f, m) {
+        f.cooldowns[0] = this.cd;
+        const tgt = nearestEnemy(f, 16, 0.6);
+        if (tgt) f.yaw = f.targetYaw = Math.atan2(tgt.pos.x - f.pos.x, tgt.pos.z - f.pos.z);
+        f.startAction('throwR', {
+          events: [[0.22, () => {
+            const p = f.jointWorld('rHand');
+            const dir = f.forward().multiplyScalar(17);
+            m.addProjectile(new Fireball(m.fx, p, dir, f, { range: 17 }), { dmg: 9, kb: 7.5, up: 0.4, radius: 0.75 });
+            m.sfx('fireball', p);
+          }]],
+        });
+      },
+    },
+    {
+      name: 'Flame Rocket', key: 'rocket', cd: 8,
+      desc: 'Blast up into the sky and crash down in a burst of flames.',
+      use(f, m) {
+        if (!f.onGround) return;
+        f.cooldowns[1] = this.cd;
+        const tgt = nearestEnemy(f, 10, Math.PI);
+        let dest = tgt ? tgt.pos.clone() : f.pos.clone().addScaledVector(f.forward(), 6);
+        if (!m.terrain.isLand(dest.x, dest.z, 0.4)) dest = f.pos.clone().addScaledVector(f.forward(), 3);
+        if (tgt) f.yaw = f.targetYaw = Math.atan2(dest.x - f.pos.x, dest.z - f.pos.z);
+        const T = 1.0;
+        f.vel.set((dest.x - f.pos.x) / T, 15, (dest.z - f.pos.z) / T);
+        f.vel.y = (0.5 * 28 * 1.1 * T * T) / T;
+        f.onGround = false;
+        f.data.rocket = true;
+        m.sfx('rocket', f.pos);
+        m.particles.fire(f.pos, 20, 1.6);
+        m.particles.smoke(f.pos, '#5a5050', 6, 1.2);
+        f.startAction('rocket', {
+          len: 2.5, cancelOnLand: true, airOk: true,
+          onUpdate: (ff) => { m.particles.fire(ff.pos.clone().setY(ff.pos.y + 0.3), 3, 1.2); },
+        });
+      },
+    },
+  ],
+  onLand(f) {
+    if (!f.data.rocket) return;
+    f.data.rocket = false;
+    const m = f.match;
+    m.shake(0.6, 0.4);
+    m.sfx('boom', f.pos);
+    m.fx.add(new ShockRing(m.fx, f.pos, { radius: 3.8, color: '#ffb347', duration: 0.45, width: 0.6 }));
+    m.fx.add(new Scorch(m.fx, f.pos, 3));
+    m.particles.fire(f.pos.clone().setY(f.pos.y + 0.3), 40, 2.2);
+    m.particles.smoke(f.pos, '#4a4040', 8, 1.4);
+    for (const o of m.fighters) {
+      if (o === f || o.out) continue;
+      const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
+      if (d < 3.4 && o.pos.y < f.pos.y + 1.5) m.hit(f, o, { dmg: 12, kb: 9.5, up: 0.7, dir: o.pos.clone().sub(f.pos) });
+    }
+  },
+  tick(f, dt) {
+    const fl = f.rig.userFlame;
+    if (fl) {
+      fl.scale.set(0.3 + Math.sin(f.t * 23) * 0.03, 0.48 + Math.sin(f.t * 17) * 0.07, 1);
+      fl.position.y = 0.47 + Math.sin(f.t * 19) * 0.02;
+      f.rig.userFlameCore.scale.set(0.15 + Math.sin(f.t * 29) * 0.02, 0.26 + Math.sin(f.t * 13) * 0.04, 1);
+      fl.material.opacity = 0.8 + Math.sin(f.t * 31) * 0.15;
+      if (Math.random() < dt * 9 && f.rig.root.visible) f.match.particles.fire(f.headWorld().add(v3(0, 0.35, 0)), 1, 0.55);
+    }
+  },
+  accessory: flameHair,
+};
+
+class Scorch {
+  constructor(fx, pos, r) {
+    this.fx = fx; this.t = 0;
+    const geo = decalGeometry(fx.terrain, pos.x, pos.z, r * 2.4, 24, 0.03);
+    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uA: { value: 0.75 }, uR: { value: r } },
+      vertexShader: `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform float uA, uR; varying vec2 vP; void main(){ float d = length(vP)/uR; float a = smoothstep(1.0, 0.3, d) * uA; float ang = atan(vP.y, vP.x); a *= 0.75 + 0.25 * sin(ang * 9.0 + d * 6.0); gl_FragColor = vec4(0.1,0.07,0.05, a); }` });
+    this.mesh = new THREE.Mesh(geo, this.mat);
+    this.mesh.position.set(pos.x, 0, pos.z);
+    this.mesh.renderOrder = 2;
+    fx.scene.add(this.mesh);
+  }
+  update(dt) {
+    this.t += dt;
+    if (this.t > 3) this.mat.uniforms.uA.value = Math.max(0, 0.75 * (1 - (this.t - 3) / 2));
+    if (this.t > 5) { this.fx.scene.remove(this.mesh); return false; }
+    return true;
+  }
+}
+
+// ============================================================ ZIP
+function boltBand(rig) {
+  const s = new THREE.Shape();
+  const pts = [[0, 0.2], [0.09, 0.02], [0.03, 0.02], [0.1, -0.2], [-0.04, 0.03], [0.02, 0.03], [-0.05, 0.2]];
+  pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+  const g = new THREE.ExtrudeGeometry(s, { depth: 0.03, bevelEnabled: false });
+  g.center();
+  const mat = new THREE.MeshStandardMaterial({ color: '#ffe14a', emissive: '#ffcc00', emissiveIntensity: 0.6, roughness: 0.4 });
+  const b = new THREE.Mesh(g, mat);
+  b.position.set(0.3, 0.12, -0.02);
+  b.rotation.set(0, Math.PI / 2, -0.3);
+  rig.head.add(b);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.305, 0.025, 6, 32), new THREE.MeshStandardMaterial({ color: '#16c7c7', roughness: 0.5 }));
+  band.rotation.x = Math.PI / 2 - 0.12;
+  band.position.y = 0.1;
+  rig.head.add(band);
+}
+
+const ZIP = {
+  id: 'zip', name: 'Zip', title: 'Fastest stick on the island',
+  color: '#ffd21f', scarfColor2: '#16c7c7', speed: 8.6, weight: 0.88, jump: 11.2, dmg: 3.8, scale: 0.98,
+  attackStyle: 'fists', idle: 'zip', flipDir: 1,
+  blurb: 'Zips through enemies with a lightning dash and claps thunder to make everyone dizzy.',
+  powers: [
+    {
+      name: 'Lightning Dash', key: 'dash', cd: 3.2,
+      desc: 'Zap forward in a flash and shock anyone in the way.',
+      use(f, m) {
+        f.cooldowns[0] = this.cd;
+        const tgt = nearestEnemy(f, 8, 0.7);
+        if (tgt) f.yaw = f.targetYaw = Math.atan2(tgt.pos.x - f.pos.x, tgt.pos.z - f.pos.z);
+        const start = f.pos.clone();
+        const dir = f.forward();
+        let dist = 7;
+        for (let d = 0.5; d <= 7; d += 0.25) {
+          const p = start.clone().addScaledVector(dir, d);
+          if (!m.terrain.isLand(p.x, p.z, 0.35)) { dist = d - 0.5; break; }
+        }
+        const end = start.clone().addScaledVector(dir, Math.max(0, dist));
+        m.sfx('zap', f.pos);
+        const hitSet = new Set();
+        f.startAction('dash', {
+          len: 0.28,
+          onUpdate: (ff, dt, t) => {
+            const k = Math.min(1, t / 0.12);
+            const prev = ff.pos.clone();
+            ff.pos.x = start.x + (end.x - start.x) * k;
+            ff.pos.z = start.z + (end.z - start.z) * k;
+            ff.pos.y = m.terrain.heightAt(ff.pos.x, ff.pos.z);
+            ff.vel.set(0, 0, 0);
+            if (k < 1) {
+              m.fx.add(new Lightning(m.fx, prev.clone().setY(prev.y + 1), ff.pos.clone().setY(ff.pos.y + 1), { width: 0.34, dur: 0.3, jag: 0.6 }));
+              m.particles.hitSpark(ff.pos.clone().setY(ff.pos.y + 1), '#bff4ff', 3, 0.5);
+            }
+            for (const o of m.fighters) {
+              if (o === ff || o.out || hitSet.has(o)) continue;
+              const toO = o.pos.clone().sub(start); toO.y = 0;
+              const along = toO.dot(dir);
+              if (along < -0.3 || along > Math.hypot(ff.pos.x - start.x, ff.pos.z - start.z) + 0.6) continue;
+              const perp = toO.clone().addScaledVector(dir, -along);
+              if (perp.length() < 1.1) {
+                hitSet.add(o);
+                const side = perp.lengthSq() > 0.001 ? perp.normalize() : new THREE.Vector3(-dir.z, 0, dir.x);
+                m.hit(ff, o, { dmg: 8, kb: 6.5, up: 0.5, dir: side.add(dir.clone().multiplyScalar(0.6)), color: '#bff4ff' });
+              }
+            }
+          },
+        });
+      },
+    },
+    {
+      name: 'Thunder Clap', key: 'clap', cd: 9,
+      desc: 'Clap so hard that lightning strikes everyone close by and makes them dizzy.',
+      use(f, m) {
+        f.cooldowns[1] = this.cd;
+        m.sfx('charge', f.pos, 1.4);
+        f.startAction('clap', {
+          events: [[0.28, () => {
+            m.shake(0.5, 0.35);
+            m.sfx('thunder', f.pos);
+            m.fx.add(new ShockRing(m.fx, f.pos, { radius: 5.2, color: '#9ff3ff', duration: 0.4, width: 0.5, dust: false }));
+            const hand = f.jointWorld('rHand');
+            m.particles.hitSpark(hand, '#e6ffff', 20, 1.5);
+            m.fx.add(new Burst(m.fx, hand, { color: '#bff4ff', size: 1.6 }));
+            m.flash('#cffaff', 0.35);
+            for (const o of m.fighters) {
+              if (o === f || o.out) continue;
+              const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
+              if (d < 5.2) {
+                const sky = o.pos.clone().add(v3((Math.random() - 0.5) * 2, 9, (Math.random() - 0.5) * 2));
+                m.fx.add(new Lightning(m.fx, sky, o.chest(), { width: 0.3, dur: 0.24, jag: 1.1, segs: 20 }));
+                const k = m.hit(f, o, { dmg: 9, kb: 4.5, up: 0.5, dir: o.pos.clone().sub(f.pos), color: '#bff4ff' });
+                if (k) setTimeout(() => {}, 0);
+                if (k) o.stun(1.3);
+              }
+            }
+          }]],
+        });
+      },
+    },
+  ],
+  tick(f, dt) {
+    if (Math.hypot(f.vel.x, f.vel.z) > 6 && f.onGround && Math.random() < dt * 20) {
+      f.match.particles.emit({ pos: f.pos.clone().add(v3(0, 0.1, 0)), vel: v3((Math.random() - 0.5), 0.6, (Math.random() - 0.5)), life: 0.3, size: 0.25, sizeEnd: 0, color: '#fff7a0', alpha: 1, alphaEnd: 0, kind: 1, additive: true });
+    }
+  },
+  accessory: boltBand,
+};
+
+export const CHARACTERS = [REAPER, CHAIN, BLAZE, ZIP];
+export { attachScythe, dropScythe, nearestEnemy, randomLandSpot };
