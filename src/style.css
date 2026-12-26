@@ -155,3 +155,40 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe0f0; fon
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
 .confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border: 2px solid var(--ink); border-radius: 2px; animation: fall linear forwards; }
 @keyframes fall { to { transform: translate(var(--x), 110vh) rotate(var(--r)); } }
+
+/* ---------- narrow portrait phones ---------- */
+@media (max-width: 600px) {
+  .menu { justify-content: flex-start; overflow-y: auto; padding: max(14px, env(safe-area-inset-top)) 10px max(16px, env(safe-area-inset-bottom)); gap: 10px; -webkit-overflow-scrolling: touch; }
+  .logo { margin: 4px 0 0; }
+  .logo-top { font-size: 26px; }
+  .logo-main { font-size: 54px; text-shadow: 4px 5px 0 var(--ink); }
+  .pick-label { font-size: 20px; margin-top: 2px; }
+  .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; max-width: 420px; }
+  .card, .card:nth-child(odd), .card:nth-child(even) { width: auto; transform: none; padding: 8px 9px 10px; border-radius: 13px; }
+  .card:hover { transform: none; }
+  .card.sel { transform: none; box-shadow: 0 5px 0 var(--ink), 0 0 0 4px var(--c); }
+  .portrait { height: 96px; }
+  .card-name { font-size: 24px; margin-top: 4px; }
+  .card-title { font-size: 12px; line-height: 1.2; }
+  .card-blurb { display: none; }
+  .pw { font-size: 12px; gap: 5px; }
+  .pw-ico { width: 22px; height: 22px; }
+  .menu-row { flex-direction: column; gap: 12px; margin-top: 4px; }
+  .controls-help { font-size: 12px; }
+
+  .hud-cards { gap: 5px; padding: 0 6px; bottom: max(8px, env(safe-area-inset-bottom)); }
+  .hcard { flex: 1 1 0; min-width: 0; padding: 4px 5px 4px 4px; gap: 4px; border-width: 2.5px; border-radius: 11px; }
+  .h-name, .h-powers { display: none; }
+  .h-port { width: 30px; height: 30px; border-width: 2.5px; }
+  .h-dmg { font-size: 22px; min-width: 0; -webkit-text-stroke: 4px #fff; }
+  .h-hearts svg { width: 11px; }
+  .you-tag { font-size: 11px; top: -10px; left: 6px; padding: 0 5px; }
+  .top-right { right: 8px; gap: 6px; }
+  .icon-btn { width: 38px; height: 38px; }
+  .stick-base { bottom: 110px; }
+  .btns { bottom: 92px; right: 10px; transform: scale(.9); transform-origin: right bottom; }
+  .announcer { top: 70px; }
+  .ann { font-size: 24px; text-align: center; padding: 0 12px; }
+  .end { align-items: center; padding-right: 0; justify-content: flex-end; padding-bottom: 40px; background: linear-gradient(180deg, rgba(15, 25, 40, 0) 40%, rgba(15, 25, 40, .5) 100%); }
+  .panel { padding: 16px 22px 20px; }
+}

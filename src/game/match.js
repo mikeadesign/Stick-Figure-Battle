@@ -328,12 +328,15 @@ export class Match {
     c.y = Math.max(c.y, 0.8) + 0.5;
     // fighters sit a little above screen center, clear of the HUD
     const aspect = this.camera.aspect || 1.6;
-    c.z += aspect > 1.9 ? 2.0 : 1.4;
+    c.z += aspect > 1.9 ? 2.0 : aspect < 1 ? 0.6 : 1.4;
     let dist = clamp(12.5 + spread * 1.25, 16, 31);
+    // tall screens show less width, so pull back to keep everyone in view
+    const asp = this.camera.aspect || 1.6;
+    if (asp < 1.3) dist *= Math.pow(1.3 / asp, 0.68);
     if (this.phase === 'end' && this.winner && this.phaseT > 1.2) {
       // winner sits left of center, the results panel takes the right
-      c.copy(this.winner.pos).add(new THREE.Vector3(1.6, 1.0, 0));
-      dist = 7.5;
+      c.copy(this.winner.pos).add(new THREE.Vector3(asp < 1 ? 0 : 1.6, asp < 1 ? 0.4 : 1.0, 0));
+      dist = asp < 1 ? 11 : 7.5;
     }
     const k = snap ? 1 : 1 - Math.exp(-3 * dt);
     this.camTarget.lerp(c, k);
