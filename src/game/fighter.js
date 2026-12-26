@@ -27,6 +27,21 @@ export class Fighter {
     this.ring.renderOrder = 2;
     match.scene.add(this.ring);
 
+    if (isPlayer) {
+      // a bobbing arrow over the human player's head
+      const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+      const ctx = cv.getContext('2d');
+      ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(24, 40); ctx.lineTo(104, 40); ctx.lineTo(64, 104); ctx.closePath();
+      ctx.fillStyle = def.color; ctx.fill(); ctx.lineWidth = 10; ctx.strokeStyle = '#17171c'; ctx.stroke();
+      ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#17171c'; ctx.lineWidth = 7;
+      ctx.strokeText('P1', 64, 28); ctx.fillText('P1', 64, 28);
+      const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+      this.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false }));
+      this.marker.scale.setScalar(0.75);
+      this.marker.renderOrder = 30;
+      match.scene.add(this.marker);
+    }
     this.pos = new THREE.Vector3();
     this.vel = new THREE.Vector3();
     this.yaw = 0;
@@ -469,6 +484,7 @@ export class Fighter {
   }
 
   hideVisuals() {
+    if (this.marker) this.marker.visible = false;
     this.rig.root.visible = false;
     this.rig.scarf.mesh.visible = false;
     this.ring.visible = false;
@@ -479,7 +495,7 @@ export class Fighter {
   animate(dt) {
     const t = this.t;
     let target, rate = 16;
-    const style = this.def.attackStyle === 'scythe' ? (this.data.hasScythe ? 'scythe' : 'weak') : 'fists';
+    const style = this.def.attackStyle === 'scythe' ? (this.data.hasScythe ? 'scythe' : 'weak') : (this.def.idle || 'fists');
     const hs = Math.hypot(this.vel.x, this.vel.z);
     switch (this.state) {
       case 'hitstun': target = Poses.hurt(t); rate = 30; break;
@@ -538,6 +554,16 @@ export class Fighter {
 
     // scarf follows the neck
     root.updateMatrixWorld(true);
+    // face turns toward the camera, within reason
+    {
+      const lp = this.rig.head.worldToLocal(this.match.camera.position.clone());
+      let yaw = Math.atan2(lp.x, lp.z);
+      yaw = Math.max(-0.85, Math.min(0.85, yaw));
+      const pitch = Math.max(-0.45, Math.min(0.1, -Math.atan2(lp.y, Math.hypot(lp.x, lp.z)) * 0.6));
+      const face = this.rig.face;
+      face.rotation.y += (yaw - face.rotation.y) * Math.min(1, dt * 10);
+      face.rotation.x += (pitch - face.rotation.x) * Math.min(1, dt * 10);
+    }
     const anchor = this.rig.headPivot.getWorldPosition(new THREE.Vector3());
     const back = this.forward(new THREE.Vector3()).negate();
     this.rig.scarf.update(anchor, back, dt);
@@ -555,6 +581,10 @@ export class Fighter {
     this.ring.position.set(this.pos.x, g + 0.04, this.pos.z);
     this.ring.material.opacity = clamp(0.85 - h * 0.08, 0.2, 0.85);
 
+    if (this.marker) {
+      this.marker.visible = this.rig.root.visible && this.state !== 'holefall' && this.match.phase !== 'end';
+      this.marker.position.copy(this.pos).add(_v.set(0, 2.55 * (this.def.scale || 1) + Math.sin(this.t * 5) * 0.08, 0));
+    }
     // expressions follow state
     if (this.state === 'stunned' || this.state === 'trapped' && false) this.setExpression('dizzy');
     else if (this.state === 'normal' && this.action) this.setExpression('angry');
@@ -564,6 +594,7 @@ export class Fighter {
   dispose() {
     const s = this.match.scene;
     s.remove(this.rig.root); s.remove(this.rig.scarf.mesh); s.remove(this.blob); s.remove(this.ring);
+    if (this.marker) s.remove(this.marker);
   }
 }
 

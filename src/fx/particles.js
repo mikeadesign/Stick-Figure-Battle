@@ -203,7 +203,7 @@ export class Particles {
   }
   fire(pos, n = 3, scale = 1) {
     for (let i = 0; i < n; i++) {
-      this.emit({ pos: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3 * scale, (Math.random() - 0.5) * 0.3 * scale, (Math.random() - 0.5) * 0.3 * scale)), vel: new THREE.Vector3((Math.random() - 0.5) * 1, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 1), life: 0.35 + Math.random() * 0.25, size: 0.7 * scale, sizeEnd: 0.1, color: '#fff1a8', colorEnd: '#ff3d00', alpha: 0.95, alphaEnd: 0, drag: 2, kind: 0, additive: true });
+      this.emit({ pos: pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3 * scale, (Math.random() - 0.5) * 0.3 * scale, (Math.random() - 0.5) * 0.3 * scale)), vel: new THREE.Vector3((Math.random() - 0.5) * 1, 1.5 + Math.random() * 1.5, (Math.random() - 0.5) * 1), life: 0.35 + Math.random() * 0.25, size: 0.7 * scale, sizeEnd: 0.1, color: '#ffd36a', colorEnd: '#ff3000', alpha: 0.95, alphaEnd: 0, drag: 2, kind: 0, additive: true });
     }
   }
 }

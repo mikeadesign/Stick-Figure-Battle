@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mulberry32, fbm2, perlin2, smoothstep } from '../util/noise.js';
 
 export const wind = { value: 0 };
@@ -85,7 +85,7 @@ function leafCards(rnd, blobs, center, count, dark, light) {
     const b = blobs[Math.floor(rnd() * blobs.length)];
     // random point on the blob's surface
     const dir = new THREE.Vector3(rnd() - 0.5, rnd() - 0.35, rnd() - 0.5).normalize();
-    const p = b.c.clone().addScaledVector(dir, b.r * (0.82 + rnd() * 0.2));
+    const p = b.c.clone().addScaledVector(dir, b.r * (0.7 + rnd() * 0.3));
     const n = p.clone().sub(center).normalize();
     const size = 0.45 + rnd() * 0.35;
     // card plane: roughly facing outward, spun randomly around the normal
@@ -163,7 +163,7 @@ function makeBroadleaf(rnd) {
   for (const c of clusterCenters) {
     // a core plus a ring of smaller clumps gives a leafy, lumpy silhouette
     const cr = 0.85 + rnd() * 0.25;
-    const core = displacedBlob(cr * 0.9, 3, rnd() * 50, 0.28);
+    const core = displacedBlob(cr * 0.74, 3, rnd() * 50, 0.28);
     core.translate(c.x, c.y, c.z);
     blobs.push(core); blobTint.push(rnd());
     blobInfo.push({ c: c.clone(), r: cr });
@@ -172,7 +172,7 @@ function makeBroadleaf(rnd) {
       const u = rnd() * Math.PI * 2, w = rnd() * 0.9 - 0.25;
       const d = 0.75 + rnd() * 0.35;
       const r = 0.42 + rnd() * 0.32;
-      const g = displacedBlob(r * 0.9, 2, rnd() * 50, 0.32);
+      const g = displacedBlob(r * 0.72, 2, rnd() * 50, 0.32);
       const bc = new THREE.Vector3(c.x + Math.cos(u) * Math.cos(w) * d, c.y + Math.sin(w) * d * 0.8, c.z + Math.sin(u) * Math.cos(w) * d);
       g.translate(bc.x, bc.y, bc.z);
       blobs.push(g); blobTint.push(rnd());
@@ -205,7 +205,7 @@ function makeBroadleaf(rnd) {
     const fine = perlin2(v.x * 6.0 + v.y * 2.0, v.z * 6.0) * 0.5 + 0.5;
     col.copy(dark).lerp(light, smoothstep(0.0, 1.0, t * 0.7 + 0.2 - inner * 0.3 + (fine - 0.5) * 0.35));
     col.lerp(warm, (nz * 0.2 + tintAttr[i] * 0.3) * t);
-    col.multiplyScalar(0.9 + tintAttr[i] * 0.18);
+    col.multiplyScalar((0.9 + tintAttr[i] * 0.18) * 0.72); // the inner mass sits in shade under the leaves
     colors[i * 3] = col.r; colors[i * 3 + 1] = col.g; colors[i * 3 + 2] = col.b;
     sway[i] = Math.max(0, v.y - 1.5) * 0.35;
   }
@@ -213,7 +213,7 @@ function makeBroadleaf(rnd) {
   canopy.setAttribute('aSway', new THREE.BufferAttribute(sway, 1));
 
   const trunkGeo = mergeGeometries(trunkParts);
-  const cards = leafCards(rnd, blobInfo, canopyCenter, 420, new THREE.Color('#2e5c20'), new THREE.Color('#8dbb4c'));
+  const cards = leafCards(rnd, blobInfo, canopyCenter, 560, new THREE.Color('#2e5c20'), new THREE.Color('#8dbb4c'));
   return { trunkGeo, canopy, cards, radius: 0.45 };
 }
 
@@ -261,8 +261,8 @@ function makePalm(rnd) {
   for (let i = 0; i <= TUB; i++) {
     const t = i / TUB;
     const center = curve.getPoint(t);
-    const ring = Math.pow(Math.abs(Math.sin(t * h * 5.2)), 6);
-    const s = (1.25 - 0.45 * t) * (1 + 0.6 * Math.pow(Math.max(0, 1 - t * 6), 2)) * (1 - ring * 0.08);
+    const ring = Math.pow(Math.abs(Math.sin(t * h * 4.2)), 3);
+    const s = (1.25 - 0.45 * t) * (1 + 0.6 * Math.pow(Math.max(0, 1 - t * 6), 2)) * (1 - ring * 0.14);
     for (let j = 0; j <= RAD; j++) {
       const k = i * (RAD + 1) + j;
       v.fromBufferAttribute(p, k).sub(center).multiplyScalar(s).add(center);
@@ -347,11 +347,12 @@ function makePalm(rnd) {
 
 // ---------- Rocks ------------------------------------------------------------
 function makeRock(rnd, size) {
-  const g = displacedBlob(size, 2, rnd() * 100, 0.35);
+  const g = displacedBlob(size, 3, rnd() * 100, 0.3);
   g.scale(1, 0.55 + rnd() * 0.3, 0.8 + rnd() * 0.4);
   const p = g.attributes.position;
-  // chunky facets
-  const ng = g.index ? g.toNonIndexed() : g;
+  // smooth, weathered boulder: weld the vertices so normals are shared
+  g.deleteAttribute('normal'); g.deleteAttribute('uv');
+  const ng = mergeVertices(g, 1e-3);
   ng.computeVertexNormals();
   const n = ng.attributes.normal, pp = ng.attributes.position;
   const colors = new Float32Array(pp.count * 3);
@@ -483,7 +484,7 @@ export function createFoliage(terrain, quality = 'high') {
   const palmTrunkMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   const frondMat = addWind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide }), { amount: 0.09, useAttr: true, freq: 1.1 });
   const nutMat = new THREE.MeshStandardMaterial({ color: '#5a4126', roughness: 0.7 });
-  const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
+  const rockMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
 
   const shadowed = (mesh) => { mesh.castShadow = true; mesh.receiveShadow = true; return mesh; };
 
@@ -520,7 +521,7 @@ export function createFoliage(terrain, quality = 'high') {
       h = terrain.heightAt(x, z);
       tries++;
       // avoid the near (camera) side
-    } while ((h < 0.22 || h > 0.75 || z > 9) && tries < 60);
+    } while ((h < 0.22 || h > 0.75 || z > 9 || colliders.some((c) => Math.hypot(c.x - x, c.z - z) < 3.2)) && tries < 60);
     if (tries >= 60) continue;
     const p = makePalm(rnd);
     const palm = new THREE.Group();

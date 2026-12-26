@@ -37,6 +37,19 @@ export function stance(t, style = 'fists') {
     // the weakest fighter: hunched, nervous, fists held low
     Object.assign(base, { lean: 0.22, lsF: 0.55, le: 1.6, rsF: 0.35, re: 1.7, headPitch: 0.08 + b * 0.03, hipY: -0.1 + b * 0.02 });
   }
+  if (style === 'zip') {
+    // bouncing on his toes, ready to go
+    const z = Math.abs(Math.sin(t * 8));
+    Object.assign(base, { hipY: -0.04 + z * 0.07, lk: 0.2 + (1 - z) * 0.25, rk: 0.2 + (1 - z) * 0.25, lean: 0.16, lsF: 1.1, le: 2.2, rsF: 0.8, re: 2.3, headPitch: -0.1 });
+  }
+  if (style === 'chain') {
+    // relaxed: one arm hangs and swings the chain
+    Object.assign(base, { twist: 0.1, rsF: 0.15 + Math.sin(t * 3) * 0.25, rsO: 0.25, re: 0.3, lean: 0.04, lsF: 0.9, le: 1.9, headPitch: -0.08 });
+  }
+  if (style === 'blaze') {
+    // chest out, fists low and wide, shoulders rolling
+    Object.assign(base, { lean: -0.04, twist: Math.sin(t * 2.6) * 0.12, lsF: 0.5, lsO: 0.55, le: 1.7, rsF: 0.5, rsO: 0.55, re: 1.7, headPitch: -0.15, lhO: 0.2, rhO: 0.2 });
+  }
   if (style === 'scythe') {
     Object.assign(base, { twist: 0.45, lsF: 0.9, lsO: -0.1, le: 1.2, rsF: 0.7, rsO: 0.0, re: 1.0, lean: 0.14 });
   }
@@ -102,7 +115,7 @@ export function ko() {
 
 export function victory(t) {
   const b = Math.abs(Math.sin(t * 5));
-  return P({ hipY: b * 0.25, lean: -0.1, headPitch: -0.3, lsF: 2.9, lsO: 0.4, le: 0.3 + b * 0.4, rsF: 2.8, rsO: 0.5, re: 0.2, lhF: 0.3 * b, lk: 0.4 * b, rhF: 0.1, rk: 0.3 * b });
+  return P({ hipY: b * 0.18, lean: -0.15, twist: 0.2, headPitch: -0.25, lsF: 3.0, lsO: 0.25, le: 0.15 + b * 0.3, rsF: 1.9, rsO: 1.1, re: 1.9 - b * 0.3, lhF: 0.25 * b, lhO: 0.15, lk: 0.35 * b, rhF: -0.1, rhO: 0.2, rk: 0.2 * b });
 }
 
 // ---- Keyframed actions --------------------------------------------------

@@ -61,7 +61,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe0f0; fon
 .h-port img { width: 125%; }
 .h-body { display: flex; flex-direction: column; min-width: 0; }
 .h-name { font-weight: 900; font-size: clamp(11px, 1.1vw, 15px); line-height: 1; white-space: nowrap; }
-.h-dmg { font-family: 'Bangers'; font-size: clamp(26px, 3vw, 44px); line-height: .95; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; color: #fff; }
+.h-dmg { font-family: 'Bangers'; font-size: clamp(28px, 3.3vw, 48px); line-height: .95; -webkit-text-stroke: 5px #fff; paint-order: stroke fill; color: var(--ink); min-width: 2.6em; letter-spacing: .02em; }
 .h-dmg .pct { font-size: .6em; margin-left: 1px; }
 .h-dmg.bump { animation: bump .25s; }
 @keyframes bump { 30% { transform: scale(1.3) rotate(-4deg); } }
@@ -114,8 +114,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe0f0; fon
 .tbtn.down { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
 .t-attack { width: 92px; height: 92px; right: 0; bottom: 0; background: #ff4057; color: #fff; -webkit-text-stroke: 1.2px var(--ink); paint-order: stroke fill; }
 .t-jump { width: 74px; height: 74px; right: 104px; bottom: 0; background: #ffd21f; }
-.t-p1 { width: 66px; height: 66px; right: 10px; bottom: 108px; }
-.t-p2 { width: 66px; height: 66px; right: 96px; bottom: 88px; }
+.t-p1 { width: 74px; height: 74px; right: 8px; bottom: 106px; }
+.t-p2 { width: 74px; height: 74px; right: 98px; bottom: 86px; }
+.t-p1, .t-p2 { overflow: hidden; }
+.t-p1::after, .t-p2::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(23, 23, 28, .6) var(--cd, 0deg), transparent 0); }
+.tbtn.ready { box-shadow: 0 4px 0 var(--ink), 0 0 0 4px #ffd21f; }
+.tbtn.locked svg { opacity: .3; }
 
 @media (max-height: 560px) {
   .menu { gap: 4px; padding-top: 4px; justify-content: flex-start; }
@@ -147,3 +151,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe0f0; fon
   .stick-knob { left: 27px; top: 27px; }
   .btns { bottom: 56px; transform: scale(.82); transform-origin: right bottom; }
 }
+
+.confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
+.confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border: 2px solid var(--ink); border-radius: 2px; animation: fall linear forwards; }
+@keyframes fall { to { transform: translate(var(--x), 110vh) rotate(var(--r)); } }

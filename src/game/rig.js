@@ -19,8 +19,21 @@ export const DIM = {
 
 export const INK = new THREE.Color('#17171c');
 
-const inkMat = new THREE.MeshStandardMaterial({ color: INK, roughness: 0.42, metalness: 0.0 });
-const headMat = new THREE.MeshStandardMaterial({ color: '#f6f1e6', roughness: 0.62 });
+// Ink lines are flat black like a marker drawing. Heads get a soft two tone
+// shade so they keep a little volume without reading as plastic balls.
+const inkMat = new THREE.MeshBasicMaterial({ color: '#141418' });
+const headMat = new THREE.ShaderMaterial({
+  uniforms: { uBase: { value: new THREE.Color('#f3efe4') }, uShade: { value: new THREE.Color('#d9d3c4') } },
+  vertexShader: `varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform vec3 uBase, uShade; varying vec3 vN;
+    void main(){
+      // fixed light from the upper left of the screen, two soft tones like a marker drawing
+      float l = dot(normalize(vN), normalize(vec3(-0.45, 0.55, 0.7)));
+      vec3 c = mix(uShade, uBase, smoothstep(-0.15, 0.1, l));
+      gl_FragColor = vec4(c, 1.0);
+      #include <colorspace_fragment>
+    }`,
+});
 const outlineMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 
 function capsule(len, r = DIM.limbR) {
@@ -99,7 +112,7 @@ export class StickRig {
       const hand = new THREE.Group();
       hand.position.y = -DIM.foreArm;
       el.add(hand);
-      const fist = mk(new THREE.SphereGeometry(limbR * 1.55, 12, 10));
+      const fist = mk(new THREE.SphereGeometry(limbR * 1.32, 12, 10));
       hand.add(fist);
       this.arms[side] = { sh, el, hand };
     }
@@ -124,9 +137,9 @@ export class StickRig {
     }
 
     this.scarf = new Scarf(def.color, def.scarfColor2 || def.color);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.045, 8, 18), this.scarf.mat);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.032, 8, 20), this.scarf.mat);
     collar.rotation.x = Math.PI / 2;
-    collar.scale.set(1, 1, 1.4);
+    collar.scale.set(1, 1, 1.7);
     collar.position.y = 0.02;
     collar.castShadow = true;
     this.headPivot.add(collar);
@@ -135,6 +148,9 @@ export class StickRig {
   }
 
   buildFace() {
+    // the face turns toward the camera a little so it stays readable
+    this.face = new THREE.Group();
+    this.head.add(this.face);
     const eyeGeo = new THREE.SphereGeometry(0.045, 12, 10);
     eyeGeo.scale(0.8, 1.25, 0.5);
     this.eyes = [];
@@ -142,7 +158,7 @@ export class StickRig {
       const e = new THREE.Mesh(eyeGeo, inkMat);
       e.position.set(sx * 0.1, 0.03, DIM.head * 0.93);
       e.lookAt(e.position.clone().multiplyScalar(2));
-      this.head.add(e);
+      this.face.add(e);
       this.eyes.push(e);
     }
     // "X X" eyes for when a fighter is knocked out or stunned
@@ -157,7 +173,7 @@ export class StickRig {
       }
     }
     this.xEyes.visible = false;
-    this.head.add(this.xEyes);
+    this.face.add(this.xEyes);
     // brows give the face attitude without a mouth
     const browGeo = new THREE.BoxGeometry(0.1, 0.022, 0.02);
     this.brows = [];
@@ -165,7 +181,7 @@ export class StickRig {
       const b = new THREE.Mesh(browGeo, inkMat);
       b.position.set(sx * 0.1, 0.12, DIM.head * 0.9);
       b.rotation.z = sx * 0.22;
-      this.head.add(b);
+      this.face.add(b);
       this.brows.push(b);
     }
   }
@@ -264,7 +280,7 @@ export class Scarf {
     this.mesh.castShadow = true;
     this.mesh.frustumCulled = false;
     this.initialized = false;
-    this.width = 0.075;
+    this.width = 0.085;
   }
 
   reset(anchor) {
@@ -299,6 +315,8 @@ export class Scarf {
         else { a.addScaledVector(d, diff * 0.5); b.addScaledVector(d, -diff * 0.5); }
       }
     }
+    // if the chain ever stretches (teleports, respawns) snap it back
+    if (this.pts[this.N - 1].distanceTo(anchor) > this.seg * this.N * 1.6) { this.reset(anchor); }
     // build the strip: width perpendicular to segment and roughly horizontal
     const up = new THREE.Vector3(0, 1, 0);
     const side = new THREE.Vector3();

@@ -75,7 +75,7 @@ const frag = /* glsl */`
 
   void main() {
     vec2 uv = vWorld.xz / uWorldSize + 0.5;
-    float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+    float inside = smoothstep(0.0, 0.12, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
     vec4 data = texture2D(uData, clamp(uv, 0.0, 1.0));
     float ground = mix(-6.0, data.r, inside);
     float shore = mix(60.0, data.g + uLevel * 7.0, inside);
@@ -88,7 +88,7 @@ const frag = /* glsl */`
     float hx = ripple(p + vec2(e, 0.0));
     float hz = ripple(p + vec2(0.0, e));
     float camDist = length(cameraPosition - vWorld);
-    float strength = mix(0.35, 0.8, smoothstep(0.3, 3.0, depth)) * mix(1.0, 0.25, smoothstep(30.0, 140.0, camDist));
+    float strength = mix(0.35, 0.8, smoothstep(0.3, 3.0, depth)) * mix(1.0, 0.15, smoothstep(22.0, 110.0, camDist));
     vec3 n = normalize(vec3(-(hx - h0) / e * strength, 1.0, -(hz - h0) / e * strength));
 
     vec3 V = normalize(cameraPosition - vWorld);

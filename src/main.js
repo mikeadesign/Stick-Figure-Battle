@@ -60,7 +60,7 @@ function renderPortraits() {
     const rig = new StickRig(def);
     if (def.accessory) def.accessory(rig);
     if (def.id === 'reaper') def.attach({ rig, data: {} });
-    const pose = def.id === 'reaper' ? Poses.stance(0.6, 'scythe') : Poses.stance(0.6);
+    const pose = def.id === 'reaper' ? Poses.stance(0.6, 'scythe') : Poses.stance(0.6, def.idle);
     pose.twist = 0.15;
     rig.applyPose(pose);
     rig.root.rotation.y = 0.35;

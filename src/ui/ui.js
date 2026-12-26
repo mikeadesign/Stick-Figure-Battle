@@ -193,6 +193,7 @@ export class UI {
     this.endEl.classList.add('hidden');
     this.pauseEl.classList.add('hidden');
     this.hud.classList.remove('hidden');
+    this.hud.querySelector('.hud-cards').classList.remove('hidden');
     if (this.touchEl) {
       this.touchEl.classList.remove('hidden');
       const p = match.player.def.powers;
@@ -228,9 +229,11 @@ export class UI {
       if (d !== h.lastDmg) {
         h.num.textContent = d;
         // white -> yellow -> orange -> red as damage climbs
-        const t = Math.min(1, d / 150);
-        const hue = 50 - t * 50, light = 100 - t * 48, sat = t * 100;
-        h.dmg.style.color = `hsl(${hue}, ${sat}%, ${light}%)`;
+        // ink at 0%, then yellow, orange and red as the danger grows
+        const stops = [[0, '#17171c'], [40, '#d8a000'], [90, '#ff6a00'], [140, '#e0102c']];
+        let col = stops[0][1];
+        for (const [v, c] of stops) if (d >= v) col = c;
+        h.dmg.style.color = col;
         if (d > h.lastDmg && h.lastDmg >= 0) { h.dmg.classList.remove('bump'); void h.dmg.offsetWidth; h.dmg.classList.add('bump'); }
         h.lastDmg = d;
       }
@@ -246,6 +249,12 @@ export class UI {
         pw.classList.toggle('locked', !!locked);
         pw.classList.toggle('ready', !locked && cd <= 0);
         pw.style.setProperty('--cd', `${Math.max(0, Math.min(1, cd)) * 360}deg`);
+        if (f.isPlayer && this.touchEl) {
+          const b = this.touchEl.querySelector(k === 0 ? '.t-p1' : '.t-p2');
+          b.style.setProperty('--cd', `${Math.max(0, Math.min(1, cd)) * 360}deg`);
+          b.classList.toggle('ready', !locked && cd <= 0);
+          b.classList.toggle('locked', !!locked);
+        }
       });
     }
   }
@@ -277,6 +286,24 @@ export class UI {
     this.flashEl.animate([{ opacity: 0.35 }, { opacity: 0 }], { duration: t * 1000, easing: 'ease-out', fill: 'forwards' });
   }
 
+  confetti(color) {
+    const box = document.createElement('div');
+    box.className = 'confetti';
+    const cols = [color, '#ffd21f', '#ffffff', '#ff4057', color];
+    for (let i = 0; i < 70; i++) {
+      const c = document.createElement('i');
+      c.style.left = `${Math.random() * 100}%`;
+      c.style.background = cols[i % cols.length];
+      c.style.animationDelay = `${Math.random() * 1.2}s`;
+      c.style.animationDuration = `${2.2 + Math.random() * 1.6}s`;
+      c.style.setProperty('--r', `${(Math.random() - 0.5) * 1440}deg`);
+      c.style.setProperty('--x', `${(Math.random() - 0.5) * 160}px`);
+      box.appendChild(c);
+    }
+    this.root.appendChild(box);
+    setTimeout(() => box.remove(), 5000);
+  }
+
   showPause(on) { this.pauseEl.classList.toggle('hidden', !on); }
 
   showEnd(match) {
@@ -289,7 +316,9 @@ export class UI {
     $('.win-portrait', this.endEl).src = this.portraits[pi] || '';
     $('.win-sub', this.endEl).textContent = you ? 'Last stick standing. Nice!' : `You were knocked out. Try again!`;
     this.endEl.classList.remove('hidden');
+    this.hud.querySelector('.hud-cards').classList.add('hidden');
     this.count.classList.remove('go');
+    if (w) this.confetti(w.def.color);
     if (this.touchEl) this.touchEl.classList.add('hidden');
   }
 }

@@ -152,7 +152,12 @@ export class Match {
         const sc = makeScythe();
         sc.scale.setScalar(0.9);
         g.add(sc);
-        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, 7, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#7a3fe0', transparent: true, opacity: 0.1, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        const bcv = document.createElement('canvas'); bcv.width = 4; bcv.height = 128;
+        const bctx = bcv.getContext('2d');
+        const bg = bctx.createLinearGradient(0, 0, 0, 128);
+        bg.addColorStop(0, 'rgba(255,255,255,0)'); bg.addColorStop(0.7, 'rgba(255,255,255,0.5)'); bg.addColorStop(1, 'rgba(255,255,255,1)');
+        bctx.fillStyle = bg; bctx.fillRect(0, 0, 4, 128);
+        const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.75, 7, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#8a50f0', map: new THREE.CanvasTexture(bcv), transparent: true, opacity: 0.1, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
         beam.position.y = 3.5;
         g.add(beam);
         const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: getGlowTex(), color: '#b37aff', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 }));
@@ -295,7 +300,7 @@ export class Match {
       if (Math.abs(a.pos.y - b.pos.y) > 1.4) continue;
       const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z;
       const d = Math.hypot(dx, dz);
-      const r = 0.75;
+      const r = 0.95;
       if (d < r && d > 1e-4) {
         const push = (r - d) * 0.5;
         a.pos.x -= (dx / d) * push; a.pos.z -= (dz / d) * push;
@@ -324,16 +329,16 @@ export class Match {
     // fighters sit a little above screen center, clear of the HUD
     const aspect = this.camera.aspect || 1.6;
     c.z += aspect > 1.9 ? 2.0 : 1.4;
-    let dist = clamp(10.5 + spread * 1.25, 13.5, 30);
+    let dist = clamp(12.5 + spread * 1.25, 16, 31);
     if (this.phase === 'end' && this.winner && this.phaseT > 1.2) {
       // winner sits left of center, the results panel takes the right
-      c.copy(this.winner.pos).add(new THREE.Vector3(1.9, 1.1, 0));
-      dist = 9;
+      c.copy(this.winner.pos).add(new THREE.Vector3(1.6, 1.0, 0));
+      dist = 7.5;
     }
     const k = snap ? 1 : 1 - Math.exp(-3 * dt);
     this.camTarget.lerp(c, k);
     this.camDist += (dist - this.camDist) * (snap ? 1 : 1 - Math.exp(-2 * dt));
-    const pitch = this.phase === 'end' && this.phaseT > 1.2 ? 0.36 : 0.66;
+    const pitch = this.phase === 'end' && this.phaseT > 1.2 ? 0.3 : 0.62;
     const dir = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch));
     const pos = this.camTarget.clone().addScaledVector(dir, this.camDist);
     // shake

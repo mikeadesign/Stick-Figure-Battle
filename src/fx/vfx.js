@@ -302,7 +302,7 @@ export class GroundSmash {
     const colAt = (kk, i) => {
       c.copy(this.colTop).lerp(this.colMid, Math.min(1, kk * 1.7)).lerp(this.colBot, Math.max(0, kk * 1.7 - 0.7));
       // horizontal rock and soil layers with a gentle wobble
-      c.offsetHSL(0, -0.03, (Math.sin(kk * 38 + Math.sin(i * 0.26) * 0.8) * 0.04) * (1 - kk));
+      c.offsetHSL(0, -0.03, ((Math.sin(kk * 23 + Math.sin(i * 0.31) * 1.2) > 0.82 ? 0.035 : 0) + Math.sin(i * 1.7 + kk * 5) * 0.012) * (1 - kk));
       return [c.r, c.g, c.b];
     };
     const push = (v, col) => { wp[w] = v[0]; wc[w++] = col[0]; wp[w] = v[1]; wc[w++] = col[1]; wp[w] = v[2]; wc[w++] = col[2]; };
@@ -342,7 +342,7 @@ export class GroundSmash {
     const lpush = (v, col) => { lp[l] = v[0]; lc[l++] = col[0]; lp[l] = v[1] + 0.03; lc[l++] = col[1]; lp[l] = v[2]; lc[l++] = col[2]; };
     for (let i = 0; i < N; i++) {
       const r0 = this.outerR(i, open), r1 = this.outerR(i + 1, open);
-      const a = pt(r0 * 0.99, i), b = pt(r1 * 0.99, i + 1), cc = pt(r1 * 1.07, i + 1), d = pt(r0 * 1.07, i);
+      const a = pt(r0 * 0.995, i), b = pt(r1 * 0.995, i + 1), cc = pt(r1 * 1.035, i + 1), d = pt(r0 * 1.035, i);
       lpush(a, g); lpush(b, g); lpush(cc, z0); lpush(a, g); lpush(cc, z0); lpush(d, z0);
     }
     this.lipGeo.attributes.position.needsUpdate = true;
@@ -755,7 +755,7 @@ export function makeScythe() {
 export class Fireball {
   constructor(fx, pos, vel, owner, { range = 15, onHit } = {}) {
     this.fx = fx; this.pos = pos.clone(); this.vel = vel.clone(); this.owner = owner; this.range = range; this.travel = 0; this.onHit = onHit;
-    this.core = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshBasicMaterial({ color: '#fff3b0' }));
+    this.core = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffc04a', toneMapped: false }));
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: getGlowTex(), color: '#ff7a1a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     this.glow.scale.setScalar(1.6);
     this.light = new THREE.PointLight('#ff8a30', 6, 6, 2);
@@ -772,7 +772,7 @@ export class Fireball {
     this.core.position.copy(this.pos); this.glow.position.copy(this.pos); this.light.position.copy(this.pos);
     this.glow.material.rotation += dt * 6;
     this.fx.particles.fire(this.pos, 3, 1);
-    if (Math.random() < 0.3) this.fx.particles.smoke(this.pos.clone(), '#4a4040', 1, 0.5);
+    if (Math.random() < 0.3) this.fx.particles.smoke(this.pos.clone(), '#3a3030', 1, 0.45);
     if (this.travel > this.range) { this.explode(); return false; }
     return true;
   }

@@ -156,7 +156,7 @@ const REAPER = {
               const p = f.pos.clone();
               p.y = m.terrain.heightAt(p.x, p.z);
               const strong = Math.random() < 0.22;
-              const smash = m.fx.add(new GroundSmash(m.fx, p, { radius: 6.0, holeRadius: 3.9, strong, pillarRadius: 0.75 }));
+              const smash = m.fx.add(new GroundSmash(m.fx, p, { radius: 5.0, holeRadius: 3.9, strong, pillarRadius: 0.75 }));
               smash.owner = f;
               smash.captured = new Set();
               f.data.smash = smash;
@@ -251,7 +251,7 @@ function chainAccessory(rig) {
 const CHAIN = {
   id: 'chain', name: 'Chain Flip', title: 'Backflips that shake the world',
   color: '#2fa3e6', scarfColor2: '#0f4a73', speed: 7.0, weight: 1.05, jump: 10.6, dmg: 4.2, scale: 1.0,
-  attackStyle: 'fists', flipDir: -1,
+  attackStyle: 'fists', idle: 'chain', flipDir: -1,
   blurb: 'Backflip to shake the whole island. Throw his chain to trap anyone nearby.',
   powers: [
     {
@@ -323,7 +323,7 @@ const CHAIN = {
     const m = f.match;
     m.shake(1.1, 0.9);
     m.sfx('quake', f.pos);
-    m.fx.add(new ShockRing(m.fx, f.pos, { radius: 10, color: '#fff2c8', duration: 0.8, width: 0.7 }));
+    m.fx.add(new ShockRing(m.fx, f.pos, { radius: 10, color: '#fff2c8', duration: 0.8, width: 0.35 }));
     m.fx.add(new ShockRing(m.fx, f.pos, { radius: 5.5, color: '#f4ecd8', duration: 0.5, width: 0.35, dust: false }));
     m.particles.dust(f.pos, 24, 1.8);
     m.quakeT = 0.9;
@@ -466,7 +466,7 @@ function flameHair(rig) {
 const BLAZE = {
   id: 'blaze', name: 'Blaze', title: 'Hot headed and proud of it',
   color: '#ff5a2c', scarfColor2: '#ffc23d', speed: 7.2, weight: 1.0, jump: 10.6, dmg: 4.4, scale: 1.0,
-  attackStyle: 'fists', flipDir: 1,
+  attackStyle: 'fists', idle: 'blaze', flipDir: 1,
   blurb: 'Throws fireballs from far away and rockets into the air for a fiery landing.',
   powers: [
     {
@@ -581,7 +581,7 @@ function boltBand(rig) {
 const ZIP = {
   id: 'zip', name: 'Zip', title: 'Fastest stick on the island',
   color: '#ffd21f', scarfColor2: '#16c7c7', speed: 8.6, weight: 0.88, jump: 11.2, dmg: 3.8, scale: 0.98,
-  attackStyle: 'fists', flipDir: 1,
+  attackStyle: 'fists', idle: 'zip', flipDir: 1,
   blurb: 'Zips through enemies with a lightning dash and claps thunder to make everyone dizzy.',
   powers: [
     {
@@ -650,7 +650,7 @@ const ZIP = {
               const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
               if (d < 5.2) {
                 const sky = o.pos.clone().add(v3((Math.random() - 0.5) * 2, 9, (Math.random() - 0.5) * 2));
-                m.fx.add(new Lightning(m.fx, sky, o.chest(), { width: 0.5, dur: 0.4, jag: 1.0, segs: 18 }));
+                m.fx.add(new Lightning(m.fx, sky, o.chest(), { width: 0.3, dur: 0.24, jag: 1.1, segs: 20 }));
                 const k = m.hit(f, o, { dmg: 9, kb: 4.5, up: 0.5, dir: o.pos.clone().sub(f.pos), color: '#bff4ff' });
                 if (k) setTimeout(() => {}, 0);
                 if (k) o.stun(1.3);
