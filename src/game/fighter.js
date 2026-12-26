@@ -28,13 +28,27 @@ export class Fighter {
     match.scene.add(this.ring);
 
     if (isPlayer) {
+      this.rig.markAsPlayer(def.color);
+      // a filled glowing disc and a spinning dashed ring under the player's feet
+      const dcv = document.createElement('canvas'); dcv.width = dcv.height = 256;
+      const dctx = dcv.getContext('2d');
+      const dg = dctx.createRadialGradient(128, 128, 20, 128, 128, 128);
+      dg.addColorStop(0, 'rgba(255,255,255,0.0)'); dg.addColorStop(0.55, 'rgba(255,255,255,0.35)'); dg.addColorStop(0.8, 'rgba(255,255,255,0.75)'); dg.addColorStop(1, 'rgba(255,255,255,0)');
+      dctx.fillStyle = dg; dctx.fillRect(0, 0, 256, 256);
+      dctx.strokeStyle = '#ffffff'; dctx.lineWidth = 14; dctx.setLineDash([30, 18]);
+      dctx.beginPath(); dctx.arc(128, 128, 112, 0, Math.PI * 2); dctx.stroke();
+      const dtex = new THREE.CanvasTexture(dcv);
+      this.playerDisc = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), new THREE.MeshBasicMaterial({ map: dtex, color: def.color, transparent: true, depthWrite: false, toneMapped: false }));
+      this.playerDisc.rotation.x = -Math.PI / 2;
+      this.playerDisc.renderOrder = 2;
+      match.scene.add(this.playerDisc);
       // a bobbing arrow over the human player's head
       const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
       const ctx = cv.getContext('2d');
       ctx.lineJoin = 'round';
       ctx.beginPath(); ctx.moveTo(24, 40); ctx.lineTo(104, 40); ctx.lineTo(64, 104); ctx.closePath();
       ctx.fillStyle = def.color; ctx.fill(); ctx.lineWidth = 10; ctx.strokeStyle = '#17171c'; ctx.stroke();
-      ctx.font = 'bold 34px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#17171c'; ctx.lineWidth = 7;
+      ctx.font = '900 38px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#17171c'; ctx.lineWidth = 7;
       ctx.strokeText('P1', 64, 28); ctx.fillText('P1', 64, 28);
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
       this.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false }));
@@ -485,6 +499,7 @@ export class Fighter {
 
   hideVisuals() {
     if (this.marker) this.marker.visible = false;
+    if (this.playerDisc) this.playerDisc.visible = false;
     this.rig.root.visible = false;
     this.rig.scarf.mesh.visible = false;
     this.ring.visible = false;
@@ -574,7 +589,7 @@ export class Fighter {
     const h = this.pos.y - g;
     const show = g > this.match.terrain.water - 0.1 && this.state !== 'holefall';
     this.blob.visible = show;
-    this.ring.visible = show && this.state !== 'dying';
+    this.ring.visible = show && this.state !== 'dying' && !this.isPlayer;
     this.blob.position.set(this.pos.x, g + 0.03, this.pos.z);
     this.blob.scale.setScalar(1.0 + h * 0.08);
     this.blob.material.opacity = clamp(0.32 - h * 0.03, 0.08, 0.32);
@@ -582,8 +597,19 @@ export class Fighter {
     this.ring.material.opacity = clamp(0.85 - h * 0.08, 0.2, 0.85);
 
     if (this.marker) {
-      this.marker.visible = this.rig.root.visible && this.state !== 'holefall' && this.match.phase !== 'end';
-      this.marker.position.copy(this.pos).add(_v.set(0, 2.55 * (this.def.scale || 1) + Math.sin(this.t * 5) * 0.08, 0));
+      const on = this.state !== 'dying' && this.state !== 'holefall' && this.match.phase !== 'end';
+      this.marker.visible = on;
+      // constant size on screen no matter how far the camera pulls back
+      const camD = this.match.camera.position.distanceTo(this.pos);
+      const sz = camD * 0.052;
+      this.marker.scale.setScalar(sz);
+      this.marker.position.copy(this.pos).add(_v.set(0, 2.35 * (this.def.scale || 1) + sz * 0.45 + Math.sin(this.t * 5) * sz * 0.08, 0));
+      this.playerDisc.visible = show && on;
+      this.playerDisc.position.set(this.pos.x, g + 0.05, this.pos.z);
+      this.playerDisc.rotation.z = this.t * 1.2;
+      const pulse = 1 + Math.sin(this.t * 6) * 0.06;
+      this.playerDisc.scale.setScalar(pulse * (1 + h * 0.05));
+      this.playerDisc.material.opacity = clamp(1 - h * 0.08, 0.35, 1);
     }
     // expressions follow state
     if (this.state === 'stunned' || this.state === 'trapped' && false) this.setExpression('dizzy');
@@ -595,6 +621,7 @@ export class Fighter {
     const s = this.match.scene;
     s.remove(this.rig.root); s.remove(this.rig.scarf.mesh); s.remove(this.blob); s.remove(this.ring);
     if (this.marker) s.remove(this.marker);
+    if (this.playerDisc) s.remove(this.playerDisc);
   }
 }
 
