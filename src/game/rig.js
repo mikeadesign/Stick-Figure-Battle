@@ -94,6 +94,7 @@ export class StickRig {
     this.headMesh = headMesh;
     const outline = new THREE.Mesh(headGeo, outlineMat);
     outline.scale.setScalar(1.13);
+    this.headOutline = outline;
     this.head.add(outline);
     this.buildFace();
 
@@ -184,6 +185,16 @@ export class StickRig {
       this.face.add(b);
       this.brows.push(b);
     }
+  }
+
+  // The human player's head gets a thick outline in their team color
+  markAsPlayer(color) {
+    this.headOutline.material = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide });
+    this.headOutline.scale.setScalar(1.24);
+    // a thin ink line outside the color keeps the drawn look
+    const ink = new THREE.Mesh(this.headOutline.geometry, outlineMat);
+    ink.scale.setScalar(1.31);
+    this.head.add(ink);
   }
 
   setExpression(kind) {

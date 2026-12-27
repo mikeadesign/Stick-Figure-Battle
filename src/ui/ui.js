@@ -88,6 +88,8 @@ export class UI {
       e.currentTarget.classList.toggle('off', !this.audio.musicOn);
     });
 
+    this.edgeArrow = el('div', 'edge-arrow hidden', `<svg viewBox="0 0 40 40"><path d="M6 8 L36 20 L6 32 L13 20 Z" fill="currentColor" stroke="#17171c" stroke-width="3.5" stroke-linejoin="round"/></svg><span>P1</span>`);
+    hud.appendChild(this.edgeArrow);
     this.announcer = el('div', 'announcer');
     r.appendChild(this.announcer);
     this.count = el('div', 'countdown');
@@ -223,6 +225,7 @@ export class UI {
   }
 
   updateHud(match) {
+    this.updateEdgeArrow(match);
     for (const h of this.hudCards) {
       const f = h.f;
       const d = Math.round(f.damage);
@@ -257,6 +260,27 @@ export class UI {
         }
       });
     }
+  }
+
+  // When the player is off screen, an arrow on the edge points to them.
+  updateEdgeArrow(match) {
+    const f = match.player;
+    const a = this.edgeArrow;
+    if (!f || !f.isPlayer || f.out || f.state === 'dying' || match.phase === 'end') { a.classList.add('hidden'); return; }
+    const p = f.chest().project(match.camera);
+    const behind = p.z > 1;
+    let x = p.x, y = p.y;
+    if (behind) { x = -x; y = -y; }
+    const inside = !behind && Math.abs(x) < 0.94 && Math.abs(y) < 0.9;
+    if (inside) { a.classList.add('hidden'); return; }
+    a.classList.remove('hidden');
+    const m = Math.max(Math.abs(x) / 0.9, Math.abs(y) / 0.8, 1e-3);
+    const ex = x / m, ey = y / m;
+    const W = innerWidth, H = innerHeight;
+    a.style.left = `${(ex * 0.5 + 0.5) * W}px`;
+    a.style.top = `${(-ey * 0.5 + 0.5) * H}px`;
+    a.style.color = f.def.color;
+    a.querySelector('svg').style.transform = `rotate(${Math.atan2(-y, x)}rad)`;
   }
 
   heartLost(f) {
