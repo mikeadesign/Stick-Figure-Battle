@@ -433,13 +433,18 @@ export class Fighter {
     if (!this.onGround) this.vel.y -= GRAVITY * dt * (this.vel.y < 0 ? 1.25 : 1);
     if (this.data.noGravity) this.vel.y = Math.max(this.vel.y, 0);
 
-    // horizontal move with island edge clamp while in control
+    // horizontal move with island edge clamp while in control. A fighter who
+    // ends up in the shallows (knocked there, or caught by the tide) can wade
+    // anywhere above the waterline, and uphill from below it, to get back.
     const nx = this.pos.x + this.vel.x * dt;
     const nz = this.pos.z + this.vel.z * dt;
     const free = this.state !== 'normal' || !this.onGround;
-    if (free || T.isLand(nx, nz, 0.3)) { this.pos.x = nx; this.pos.z = nz; }
-    else if (T.isLand(nx, this.pos.z, 0.3)) { this.pos.x = nx; this.vel.z = 0; }
-    else if (T.isLand(this.pos.x, nz, 0.3)) { this.pos.z = nz; this.vel.x = 0; }
+    const here = T.heightAt(this.pos.x, this.pos.z), dry = T.water + 0.3;
+    const floor = here >= dry ? dry : Math.min(T.water, here);
+    const canStep = (x, z) => T.heightAt(x, z) >= floor;
+    if (free || canStep(nx, nz)) { this.pos.x = nx; this.pos.z = nz; }
+    else if (canStep(nx, this.pos.z)) { this.pos.x = nx; this.vel.z = 0; }
+    else if (canStep(this.pos.x, nz)) { this.pos.z = nz; this.vel.x = 0; }
     else { this.vel.x = 0; this.vel.z = 0; }
 
     // obstacles: trees, rocks
