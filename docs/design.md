@@ -6,7 +6,7 @@ Four stick figures fight on a tropical island. Hits raise a fighter's damage per
 and higher percent means bigger knockback. Getting knocked into the ocean costs one of
 three hearts, and the fighter drops back in with damage reset to zero. The last fighter
 standing wins. After 100 seconds of fighting the tide rises and the island shrinks, so
-matches end. In 36 test matches with four computer fighters, every match ended, in about
+matches end. In 36 free for all test matches with four computer fighters, all ended in about
 1.4 to 3.7 minutes. Computer fighters play on Easy, Normal, or Hard. Keyboard, gamepad,
 and touch all work.
 
@@ -16,9 +16,10 @@ Up to four humans play on one screen. The keyboard is one player and each gamepa
 another. Touch counts as the keyboard player. The computer fills the remaining spots so
 there are always four fighters. Each fighter can be picked only once. A Free for all /
 Teams switch adds 2v2 play, Red against Blue, with no friendly fire from hits or any
-power. A basic attack on a chained teammate frees them, and computer teammates do this
-too when they are within 7 m. Powers pass through teammates and don't free them. With
-one human, every controller drives that fighter.
+power. Only a basic attack frees a chained teammate. Powers pass through teammates and
+don't free them. A computer fighter within 7 m drops what it is doing to run over and hit
+a chained teammate free, and notices sooner on Normal and Hard. It can get chained itself
+if the pull is still on. With one human, every controller drives that fighter.
 
 ## Fighters
 
@@ -33,12 +34,12 @@ while he stays standing on a rock pillar. The result is random and is rolled whe
 scythe lands, about half a second before the hole opens: 22 percent strong, where anyone
 in the hole loses all three hearts, and 78 percent weak, where they lose one heart and
 get flung across the island, landing at least 11 m from the hole. The cracks are red for
-strong and orange for weak. The hole stays dangerous for almost 3 seconds, so jumping
-straight up isn't enough. Jumping out of the ring as it opens avoids it.
+strong and orange for weak. You avoid it by getting out of the ring, not by jumping in
+place, because the hole stays open for almost 3 seconds.
 
-Swing Shield (Reaper): lasts 3.2 seconds, covers the front only, and blocks melee,
-fireballs, Flame Rocket, Lightning Dash, and Thunder Clap. It does not block Backflip
-Quake. A blocked fighter is pushed back, except by a blocked fireball. It looks like a
+Swing Shield (Reaper): lasts 3.2 seconds, covers the front only, and blocks every hit
+from the front except Backflip Quake. That includes melee, fireballs, Flame Rocket,
+Lightning Dash, and Thunder Clap. A blocked fighter is pushed back, except by a blocked fireball. It looks like a
 wall of tentacles.
 
 Scythe: first appears about 3.5 seconds into the fight, at least 5 m away from the
@@ -52,7 +53,8 @@ damage. Fighters in the air are safe, and Chain Flip can't hurt himself.
 Chain Slam (Chain Flip): a trap, not a damage power. A tap slams the chain close, and
 that pull lasts 2.2 seconds and can trap Chain Flip himself. A hold aims a throw up to
 11 m away. The pull where it lands lasts 2.6 seconds, and he stands still holding the
-chain until it ends. Trapped fighters stay stuck for 2.6 seconds and lose no hearts. A
+chain until it ends. The 2.2 second close pull and the 2.6 second thrown pull are
+different on purpose. Trapped fighters stay stuck for 2.6 seconds and lose no hearts. A
 hit frees them. After escaping, a fighter can't be trapped again for 3 seconds.
 
 ## Backlog, in order
