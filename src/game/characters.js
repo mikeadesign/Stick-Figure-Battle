@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GroundSmash, TentacleShield, Vortex, ChainLine, ChainWrap, ShockRing, Fireball, Lightning, makeScythe, getGlowTex, decalGeometry } from '../fx/vfx.js';
 import { Burst } from '../fx/vfx.js';
 import { ACTIONS } from './poses.js';
+import { freeObject, shared } from '../util/free.js';
 void getGlowTex;
 
 // ============================================================ Ground Smash tuning
@@ -36,7 +37,7 @@ function flameTex() {
   ctx.bezierCurveTo(W * 0.7, H * 1.0, W * 0.3, H * 1.0, W * 0.18, H * 0.86);
   ctx.bezierCurveTo(W * 0.02, H * 0.55, W * 0.38, H * 0.35, W / 2, 4);
   ctx.fill();
-  _flameTex = new THREE.CanvasTexture(cv);
+  _flameTex = shared(new THREE.CanvasTexture(cv));
   return _flameTex;
 }
 
@@ -84,6 +85,7 @@ function attachScythe(f) {
 function dropScythe(f) {
   if (!f.data.scytheMesh) return;
   f.data.scytheMesh.parent.remove(f.data.scytheMesh);
+  freeObject(f.data.scytheMesh);
   f.data.scytheMesh = null;
   f.data.hasScythe = false;
   f.match.scythe.cooldown = 6;

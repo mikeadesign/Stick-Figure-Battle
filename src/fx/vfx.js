@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../util/noise.js';
+import { freeObject, shared } from '../util/free.js';
 
 // Visual effects that live in the world for a moment. Each effect has
 // update(dt) returning false when finished.
@@ -90,7 +91,7 @@ function getBurstTex() {
   // inner core
   ctx.beginPath(); pts.forEach(([x, y], i) => { const xx = S / 2 + (x - S / 2) * 0.5, yy = S / 2 + (y - S / 2) * 0.5; i ? ctx.lineTo(xx, yy) : ctx.moveTo(xx, yy); }); ctx.closePath();
   ctx.fillStyle = 'rgba(255,255,255,1)'; ctx.fill();
-  burstTex = new THREE.CanvasTexture(cv);
+  burstTex = shared(new THREE.CanvasTexture(cv));
   burstTex.colorSpace = THREE.SRGBColorSpace;
   return burstTex;
 }
@@ -456,7 +457,7 @@ export class Vortex {
 }
 
 // ---------------------------------------------------------------- chain links
-const linkGeo = new THREE.TorusGeometry(0.085, 0.026, 6, 12);
+const linkGeo = shared(new THREE.TorusGeometry(0.085, 0.026, 6, 12));
 linkGeo.scale(1, 1.6, 1);
 const chainMat = new THREE.MeshStandardMaterial({ color: '#9aa3b0', metalness: 0.85, roughness: 0.32 });
 
@@ -692,7 +693,7 @@ const starShape = (() => {
   }
   return s;
 })();
-const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.03, bevelEnabled: false });
+const starGeo = shared(new THREE.ExtrudeGeometry(starShape, { depth: 0.03, bevelEnabled: false }));
 starGeo.center();
 const starMat = new THREE.MeshStandardMaterial({ color: '#ffd23a', emissive: '#ffb000', emissiveIntensity: 0.5, roughness: 0.5 });
 
@@ -818,7 +819,7 @@ export function getGlowTex() {
   const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.6)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
-  glowTex = new THREE.CanvasTexture(cv);
+  glowTex = shared(new THREE.CanvasTexture(cv));
   return glowTex;
 }
 
@@ -829,7 +830,7 @@ const blobMat = new THREE.MeshBasicMaterial({ color: '#000000', transparent: tru
   const g = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.6, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
-  return new THREE.CanvasTexture(cv);
+  return shared(new THREE.CanvasTexture(cv));
 })() });
 export function makeBlobShadow() {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), blobMat.clone());
@@ -837,6 +838,9 @@ export function makeBlobShadow() {
   m.renderOrder = 1;
   return m;
 }
+
+// Every property an effect may keep a scene object in.
+const PARTS = ['mesh', 'group', 'sprite', 'spike', 'core', 'glow', 'light', 'pit'];
 
 export class FX {
   constructor(scene, terrain, particles, camera) {
@@ -849,13 +853,21 @@ export class FX {
     // pull when it lands), so collect those in a fresh list and keep them.
     const current = this.list;
     this.list = [];
-    const alive = current.filter((e) => e.update(dt) !== false);
+    const alive = current.filter((e) => {
+      if (e.update(dt) !== false) return true;
+      this.free(e);
+      return false;
+    });
     this.list = alive.concat(this.list);
+  }
+  // take a finished effect out of the scene and free its memory
+  free(e) {
+    for (const k of PARTS) if (e[k] && e[k].isObject3D) { this.scene.remove(e[k]); freeObject(e[k]); }
   }
   clear() {
     for (const e of this.list) {
       if (typeof e.dispose === 'function') { try { e.dispose(); } catch (err) { /* already gone */ } }
-      for (const k of ['mesh', 'group', 'sprite', 'spike', 'core', 'glow', 'light', 'pit']) if (e[k] && e[k].isObject3D) this.scene.remove(e[k]);
+      this.free(e);
       if (e.alive !== undefined) e.alive = false;
     }
     this.list = [];

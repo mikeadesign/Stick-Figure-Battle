@@ -3,6 +3,7 @@ import { StickRig, DIM } from './rig.js';
 import * as Poses from './poses.js';
 import { DizzyStars, makeBlobShadow } from '../fx/vfx.js';
 import { clamp } from '../util/noise.js';
+import { freeObject } from '../util/free.js';
 
 const GRAVITY = 28;
 // Red and Blue teams, picked to stand apart from the four fighters' own colors
@@ -634,9 +635,11 @@ export class Fighter {
 
   dispose() {
     const s = this.match.scene;
-    s.remove(this.rig.root); s.remove(this.rig.scarf.mesh); s.remove(this.blob); s.remove(this.ring);
-    if (this.marker) s.remove(this.marker);
-    if (this.playerDisc) s.remove(this.playerDisc);
+    for (const o of [this.rig.root, this.rig.scarf.mesh, this.blob, this.ring, this.marker, this.playerDisc, this.data.reticle]) {
+      if (!o) continue;
+      s.remove(o);
+      freeObject(o);
+    }
   }
 }
 
