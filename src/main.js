@@ -27,13 +27,13 @@ let menuT = 0;
 
 const ui = new UI(document.getElementById('ui'), {
   audio, input, isTouch,
-  onStart: (ci, diff) => startGame(ci, diff),
+  onStart: (cfg) => startGame(cfg),
   onPause: () => setPaused(true),
   onResume: () => setPaused(false),
   onQuit: () => toMenu(),
-  onRematch: () => startGame(lastChoice.ci, lastChoice.diff),
+  onRematch: () => startGame(lastChoice),
 });
-let lastChoice = { ci: 0, diff: 'easy' };
+let lastChoice = null;
 
 function resize() {
   stage.resize(window.innerWidth, window.innerHeight);
@@ -88,10 +88,13 @@ function startDemo() {
   match.phase = 'fight';
 }
 
-function startGame(ci, diff) {
-  lastChoice = { ci, diff };
+// cfg is either { slots, teams, difficulty } from the lobby, or a fighter
+// index and difficulty for the classic one player game (test scripts use it).
+function startGame(cfg, diff) {
+  if (typeof cfg === 'number' || cfg == null) cfg = { playerChar: cfg || 0, difficulty: diff || 'normal' };
+  lastChoice = cfg;
   if (match) match.dispose();
-  match = new Match(stage, { playerChar: ci, difficulty: diff, audio, ui });
+  match = new Match(stage, { ...cfg, audio, ui });
   mode = 'play';
   paused = false;
   endShownAt = -1;
@@ -117,9 +120,42 @@ function setPaused(p) {
 let last = performance.now();
 let time = 0;
 
+// One intent for a single human (every controller works, as before), or
+// one per human slot when several people play.
+function readIntents() {
+  if (match.humans.length <= 1) return input.read('all');
+  const list = [];
+  for (const f of match.humans) list[f.index] = input.read(f.device);
+  return list;
+}
+
+// a gamepad can work the pause and results screens too
+function padMenus() {
+  const ev = input.padEvents.map((e) => e.action);
+  if (!ev.length) return;
+  if (paused) {
+    if (ev.includes('a')) setPaused(false);
+    else if (ev.includes('b')) toMenu();
+  } else if (ui.endVisible()) {
+    if (ev.includes('a') || ev.includes('start')) startGame(lastChoice);
+    else if (ev.includes('b')) toMenu();
+  }
+}
+
+// When the results show up early: in free for all, once every human is out.
+// In team mode you keep watching until a team wins, since a computer
+// teammate can still win it for you.
+function humansDone() {
+  if (match.teams) return false;
+  return match.humans.length > 0 && match.humans.every((f) => f.out);
+}
+
 function frame(dt, draw = true) {
   time += dt;
+  input.poll();
   if (mode === 'menu') {
+    ui.syncPads(input.connectedPads());
+    ui.handlePad(input.padEvents);
     menuT += dt;
     match.update(dt, null);
     if (match.phase === 'end' && match.phaseT > 3) startDemo();
@@ -128,19 +164,24 @@ function frame(dt, draw = true) {
     stage.camera.position.set(Math.sin(a) * 33, 15.5, Math.cos(a) * 33);
     stage.camera.lookAt(0, -1.5, 0);
   } else if (mode === 'play') {
-    const intent = input.read();
-    if (intent.pause) setPaused(!paused);
-    if (!paused) {
-      match.update(dt, intent);
-      const playerOut = match.player.out;
+    const intents = readIntents();
+    const wantsPause = Array.isArray(intents) ? intents.some((it) => it && it.pause) : intents.pause;
+    const wasPaused = paused;
+    padMenus();
+    if (wantsPause && mode === 'play' && paused === wasPaused && !ui.endVisible()) setPaused(!paused);
+    if (!paused && mode === 'play') {
+      match.update(dt, intents);
+      const playerOut = humansDone();
       if ((match.phase === 'end' && match.phaseT > 2.6) || (playerOut && match.phase === 'fight' && endShownAt < 0)) {
         if (endShownAt < 0) {
           endShownAt = time;
-          setTimeout(() => { if (mode === 'play') { ui.showEnd(match); if (match.winner && match.winner.isPlayer) audio.play('win'); } }, playerOut && match.phase !== 'end' ? 1400 : 0);
+          const humanWon = match.winnerTeam >= 0 ? match.humans.some((f) => f.team === match.winnerTeam) : match.winner && match.winner.isPlayer;
+          setTimeout(() => { if (mode === 'play') { ui.showEnd(match); if (humanWon) audio.play('win'); } }, playerOut && match.phase !== 'end' ? 1400 : 0);
         }
       }
     }
   }
+  input.endFrame();
   stage.update(time);
   if (draw) stage.render();
 }
@@ -161,6 +202,7 @@ if (!TEST) requestAnimationFrame(loop);
 window.__game = {
   stage, get match() { return match; }, ui, input, CHARACTERS, AI,
   start: (ci = 0, diff = 'normal') => startGame(ci, diff),
+  startConfig: (cfg) => startGame(cfg),
   menu: () => toMenu(),
   step(n = 1, dt = 1 / 60, intentFn) {
     for (let i = 0; i < n; i++) {

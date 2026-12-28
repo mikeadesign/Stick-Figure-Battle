@@ -28,7 +28,7 @@ function flameTex() {
 function nearestEnemy(f, range = 99, cone = Math.PI) {
   let best = null, bd = range;
   for (const o of f.match.fighters) {
-    if (o === f || o.out || o.state === 'dying' || o.state === 'respawn') continue;
+    if (o === f || o.out || o.state === 'dying' || o.state === 'respawn' || f.match.allies(f, o)) continue;
     const dx = o.pos.x - f.pos.x, dz = o.pos.z - f.pos.z;
     const d = Math.hypot(dx, dz);
     if (d > bd) continue;
@@ -210,7 +210,7 @@ const REAPER = {
       const r = s.holeRadiusNow;
       if (r > 0.6) {
         for (const o of f.match.fighters) {
-          if (o === f || o.out || s.captured.has(o)) continue;
+          if (o === f || o.out || s.captured.has(o) || f.match.allies(f, o)) continue;
           if (!['normal', 'hitstun', 'stunned', 'trapped'].includes(o.state)) continue;
           if (!o.onGround && o.pos.y > f.match.terrain.heightAt(o.pos.x, o.pos.z) + 0.6) continue;
           if (o.invuln > 0) continue;
@@ -329,7 +329,7 @@ const CHAIN = {
     m.quakeT = 0.9;
     f.landT = 0.2;
     for (const o of m.fighters) {
-      if (o === f || o.out || !o.onGround) continue;
+      if (o === f || o.out || !o.onGround || m.allies(f, o)) continue;
       const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
       if (d < 5.5) m.hit(f, o, { dmg: 7, kb: 6, up: 0.9, dir: o.pos.clone().sub(f.pos), stun: 0, noBlock: true });
       o.stun(1.1);
@@ -347,7 +347,7 @@ const CHAIN = {
         if (f.action && f.action.name === 'hold') f.endAction();
       } else {
         for (const o of m.fighters) {
-          if (o.out || o.invuln > 0) continue;
+          if (o.out || o.invuln > 0 || m.allies(f, o)) continue;
           if (o === f && (!vx.selfRisk || vx.t < 0.45)) continue;
           if (o.t < (o.trapImmuneUntil || 0)) continue;
           if (!['normal', 'hitstun', 'stunned'].includes(o.state)) continue;
@@ -522,7 +522,7 @@ const BLAZE = {
     m.particles.fire(f.pos.clone().setY(f.pos.y + 0.3), 40, 2.2);
     m.particles.smoke(f.pos, '#4a4040', 8, 1.4);
     for (const o of m.fighters) {
-      if (o === f || o.out) continue;
+      if (o === f || o.out || m.allies(f, o)) continue;
       const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
       if (d < 3.4 && o.pos.y < f.pos.y + 1.5) m.hit(f, o, { dmg: 12, kb: 9.5, up: 0.7, dir: o.pos.clone().sub(f.pos) });
     }
@@ -615,7 +615,7 @@ const ZIP = {
               m.particles.hitSpark(ff.pos.clone().setY(ff.pos.y + 1), '#bff4ff', 3, 0.5);
             }
             for (const o of m.fighters) {
-              if (o === ff || o.out || hitSet.has(o)) continue;
+              if (o === ff || o.out || hitSet.has(o) || m.allies(ff, o)) continue;
               const toO = o.pos.clone().sub(start); toO.y = 0;
               const along = toO.dot(dir);
               if (along < -0.3 || along > Math.hypot(ff.pos.x - start.x, ff.pos.z - start.z) + 0.6) continue;
@@ -646,7 +646,7 @@ const ZIP = {
             m.fx.add(new Burst(m.fx, hand, { color: '#bff4ff', size: 1.6 }));
             m.flash('#cffaff', 0.35);
             for (const o of m.fighters) {
-              if (o === f || o.out) continue;
+              if (o === f || o.out || m.allies(f, o)) continue;
               const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
               if (d < 5.2) {
                 const sky = o.pos.clone().add(v3((Math.random() - 0.5) * 2, 9, (Math.random() - 0.5) * 2));

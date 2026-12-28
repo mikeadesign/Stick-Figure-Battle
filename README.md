@@ -22,6 +22,18 @@ Open the address Vite prints (usually http://localhost:5173). `npm run build` wr
 | Power 2 (hold to aim the chain) | L or C | B or RB | second button |
 | Pause | Esc or P | Start | pause button |
 
+### Playing together
+
+Up to four people can play on one screen, with the computer filling any empty spots so there are always four fighters. The keyboard is one player, and every gamepad can be another.
+
+On the fighter select screen, press A on a gamepad to join. Move left and right to choose a fighter, press A to lock it in, and press B to change your mind (B again leaves). Each fighter can only be picked once. The keyboard player picks by clicking a card or with the arrow keys. When everyone is locked in, press Start or click FIGHT.
+
+**Free for all** is everyone against everyone. The results show up once every human is out.
+
+**Teams** is two against two, Red against Blue. The first two players start on Red. Press X on a gamepad, or click the team button, to switch sides (a team can hold two people at most, and the computer fills the rest). Teammates can't hurt each other with hits or powers, fireballs fly right through them, and hitting a teammate who is wrapped in chains breaks them free. Computer teammates will come and free you too. A team wins when both of the other team's fighters are out.
+
+When one person plays alone, the keyboard and the first gamepad both control the same fighter, the same as before multiplayer was added. Start pauses and A resumes; on the results screen A plays again and B goes back to fighter select.
+
 ## How a match works
 
 Everyone starts with 3 hearts. Hits raise your damage percent, and the higher it gets the farther you fly when you're hit. Get knocked into the ocean and you lose a heart, then drop back in from the sky. The last fighter with hearts wins. After about 100 seconds the tide starts rising and the island shrinks, so every match ends.

@@ -50,12 +50,17 @@ export class AI {
 
     // ---- choose a target (prefer close ones, a little bias toward the human)
     this.retargetT -= this.L.react;
-    if (!this.target || this.target.out || this.retargetT <= 0) {
+    const freed = this.target && m.allies(f, this.target) && this.target.state !== 'trapped';
+    if (!this.target || this.target.out || this.retargetT <= 0 || freed) {
       let best = null, bs = Infinity;
       for (const o of m.fighters) {
         if (o === f || o.out || o.state === 'dying') continue;
+        const ally = m.allies(f, o);
+        // teammates are only worth going to when they're stuck in chains
+        if (ally && o.state !== 'trapped') continue;
         const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
-        const score = d - (o.isPlayer ? 2.5 : 0) + Math.random() * 3 - o.damage * 0.01;
+        if (ally && d > 7) continue;
+        const score = ally ? d - 4 : d - (o.isPlayer ? 2.5 : 0) + Math.random() * 3 - o.damage * 0.01;
         if (score < bs) { bs = score; best = o; }
       }
       this.target = best;
@@ -91,8 +96,8 @@ export class AI {
       if (d < r) { gx += (dx / (d || 1)) * strength; gz += (dz / (d || 1)) * strength; }
     };
     for (const o of m.fighters) {
-      if (o.data.vortex && o.data.vortex.active && o !== f) away(o.data.vortex.pos.x, o.data.vortex.pos.z, 4.5, 3);
-      if (o.data.smash && o !== f) away(o.data.smash.pos.x, o.data.smash.pos.z, 5.5, 4);
+      if (o.data.vortex && o.data.vortex.active && o !== f && !m.allies(f, o)) away(o.data.vortex.pos.x, o.data.vortex.pos.z, 4.5, 3);
+      if (o.data.smash && o !== f && !m.allies(f, o)) away(o.data.smash.pos.x, o.data.smash.pos.z, 5.5, 4);
     }
     const r = Math.hypot(f.pos.x, f.pos.z);
     const h = m.terrain.heightAt(f.pos.x, f.pos.z);
@@ -120,7 +125,13 @@ export class AI {
       return Math.abs(a) < 0.7;
     })();
     const usePower = () => Math.random() < L.powerChance;
-    const enemiesNear = (rad) => this.m.fighters.filter((o) => o !== f && !o.out && o.state !== 'dying' && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < rad).length;
+    const enemiesNear = (rad) => this.m.fighters.filter((o) => o !== f && !o.out && o.state !== 'dying' && !this.m.allies(f, o) && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < rad).length;
+
+    // going to free a teammate: a plain hit breaks the chains, no powers
+    if (this.m.allies(f, tg)) {
+      if (d < 1.6 && facing && f.state === 'normal' && !f.action) it.attack = true;
+      return;
+    }
 
     if (id === 'reaper' && f.data.hasScythe) {
       if (f.cooldowns[0] <= 0 && d < 4.5 && usePower()) { it.p1 = true; return; }
