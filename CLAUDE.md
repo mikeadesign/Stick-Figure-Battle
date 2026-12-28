@@ -32,6 +32,8 @@ branches, committing locally, pushing a feature branch, and opening a pull reque
 fine without asking. Never merge, push to main, or force push unless I have explicitly
 allowed it for that piece of work.
 
+Every pull request body includes `Closes #N` for the issue it finishes.
+
 Use US English spelling everywhere, including code comments and commit messages.
 
 Verify changes by actually running the game in a browser and playing a match, not
