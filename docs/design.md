@@ -7,8 +7,12 @@ and higher percent means bigger knockback. Getting knocked into the ocean costs 
 three hearts, and the fighter drops back in with damage reset to zero. The last fighter
 standing wins. After 100 seconds of fighting the tide rises and the island shrinks, so
 matches end. In 36 free for all test matches with four computer fighters, all ended in about
-1.4 to 3.7 minutes. Computer fighters play on Easy, Normal, or Hard. Keyboard, gamepad,
+0.9 to 3.5 minutes. Computer fighters play on Easy, Normal, or Hard. Keyboard, gamepad,
 and touch all work.
+
+Walking never takes a fighter off dry land into the sea. A fighter who ends up in the
+shallows, from a hit or from the rising tide, can always wade back toward land, and can't
+wade out past the waterline.
 
 ## Local multiplayer
 
