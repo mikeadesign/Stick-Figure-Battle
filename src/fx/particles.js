@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { freeObject, shared } from '../util/free.js';
 
 // Sprite atlas: 0 soft puff, 1 spark star, 2 droplet, 3 ring
-function makeAtlas() {
+let atlas = null;
+function getAtlas() {
+  if (atlas) return atlas;
   const S = 128;
   const cv = document.createElement('canvas');
   cv.width = S * 2; cv.height = S * 2;
@@ -46,7 +49,8 @@ function makeAtlas() {
   ctx.restore();
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  atlas = shared(tex);
+  return atlas;
 }
 
 const vert = /* glsl */`
@@ -150,7 +154,7 @@ class Pool {
 
 export class Particles {
   constructor(scene) {
-    const tex = makeAtlas();
+    const tex = getAtlas();
     this.normal = new Pool(1600, THREE.NormalBlending, tex);
     this.add = new Pool(1200, THREE.AdditiveBlending, tex);
     scene.add(this.normal.points);
@@ -160,6 +164,10 @@ export class Particles {
   emit(o) { (o.additive ? this.add : this.normal).emit(o); }
   update(dt) { this.normal.update(dt); this.add.update(dt); }
   clear() { this.normal.list.length = 0; this.add.list.length = 0; }
+  dispose(scene) {
+    this.clear();
+    for (const pool of [this.normal, this.add]) { scene.remove(pool.points); freeObject(pool.points); }
+  }
 
   // ---- presets ----
   dust(pos, n = 8, spread = 1, color = '#d8ccb0') {

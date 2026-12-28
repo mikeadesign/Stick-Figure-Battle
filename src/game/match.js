@@ -5,6 +5,7 @@ import { Particles } from '../fx/particles.js';
 import { FX, Burst, makeScythe, getGlowTex } from '../fx/vfx.js';
 import { AI } from './ai.js';
 import { clamp, damp } from '../util/noise.js';
+import { freeObject } from '../util/free.js';
 
 const SPAWNS = [[0, 5.5], [5.5, 0], [0, -5.5], [-5.5, 0]];
 
@@ -166,10 +167,18 @@ export class Match {
   }
 
   // ------------------------------------------------------------ scythe pickup
+  removeScythe() {
+    const S = this.scythe;
+    if (!S.obj) return;
+    this.scene.remove(S.obj);
+    freeObject(S.obj);
+    S.obj = null;
+  }
+
   updateScythe(dt) {
     const reaper = this.fighters.find((f) => f.def.id === 'reaper');
     const S = this.scythe;
-    if (!reaper || reaper.out) { if (S.obj) { this.scene.remove(S.obj); S.obj = null; } return; }
+    if (!reaper || reaper.out) { this.removeScythe(); return; }
     if (reaper.data.hasScythe) return;
     if (!S.obj) {
       S.cooldown -= dt;
@@ -211,8 +220,7 @@ export class Match {
     u.beam.material.opacity = 0.08 + Math.sin(this.time * 3) * 0.025;
     if (Math.random() < dt * 6) this.particles.emit({ pos: S.pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.2, 0.1, (Math.random() - 0.5) * 1.2)), vel: new THREE.Vector3(0, 1.5 + Math.random(), 0), life: 1, size: 0.2, sizeEnd: 0, color: '#d6b4ff', alpha: 1, alphaEnd: 0, kind: 1, additive: true });
     if (reaper.state === 'normal' && Math.hypot(reaper.pos.x - S.pos.x, reaper.pos.z - S.pos.z) < 1.1 && reaper.pos.y < S.pos.y + 1.5) {
-      this.scene.remove(S.obj);
-      S.obj = null;
+      this.removeScythe();
       attachScythe(reaper);
       reaper.startAction('pickup', { len: 0.8 });
       this.particles.smoke(S.pos, '#7a4aa8', 10, 1.2);
@@ -395,11 +403,8 @@ export class Match {
     this.terrain.water = 0;
     for (const f of this.fighters) f.dispose();
     this.fx.clear();
-    this.particles.clear();
-    this.scene.remove(this.particles.normal.points);
-    this.scene.remove(this.particles.add.points);
-    if (this.scythe.obj) this.scene.remove(this.scythe.obj);
-    for (const f of this.fighters) if (f.data.reticle) this.scene.remove(f.data.reticle);
+    this.particles.dispose(this.scene);
+    this.removeScythe();
   }
 }
 
