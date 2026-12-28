@@ -44,23 +44,28 @@ export class AI {
       }
     }
     this.thinkT -= dt;
+    // Chains only hold for a couple of seconds, so once a fighter is on the way
+    // to a chained teammate it steers every frame instead of once per decision.
+    if (f.state === 'normal' && this.canFree(this.target)) { this.free(this.target); return it; }
     if (this.thinkT > 0) return it;
     this.thinkT = this.L.react * (0.6 + Math.random() * 0.8);
     if (f.state !== 'normal') { it.mx = 0; it.mz = 0; return it; }
 
+    // ---- a chained teammate comes before everything else, even with the pull
+    // still on. Noticing takes longer on lower difficulties.
+    const mate = m.fighters.find((o) => this.canFree(o));
+    if (mate && Math.random() < this.L.attackRate) { this.target = mate; this.free(mate); return it; }
+
     // ---- choose a target (prefer close ones, a little bias toward the human)
     this.retargetT -= this.L.react;
-    const freed = this.target && m.allies(f, this.target) && this.target.state !== 'trapped';
+    const freed = this.target && m.allies(f, this.target);
     if (!this.target || this.target.out || this.retargetT <= 0 || freed) {
       let best = null, bs = Infinity;
       for (const o of m.fighters) {
         if (o === f || o.out || o.state === 'dying') continue;
-        const ally = m.allies(f, o);
-        // teammates are only worth going to when they're stuck in chains
-        if (ally && o.state !== 'trapped') continue;
+        if (m.allies(f, o)) continue;
         const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
-        if (ally && d > 7) continue;
-        const score = ally ? d - 4 : d - (o.isPlayer ? 2.5 : 0) + Math.random() * 3 - o.damage * 0.01;
+        const score = d - (o.isPlayer ? 2.5 : 0) + Math.random() * 3 - o.damage * 0.01;
         if (score < bs) { bs = score; best = o; }
       }
       this.target = best;
@@ -109,6 +114,23 @@ export class AI {
     return it;
   }
 
+  // a teammate stuck in chains, close enough to reach in time
+  canFree(o) {
+    const f = this.f;
+    return !!o && !o.out && this.m.allies(f, o) && o.state === 'trapped' && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) <= 7;
+  }
+
+  // Run to a chained teammate and hit them. Only a basic attack breaks chains.
+  free(o) {
+    const f = this.f, it = this.intent, dx = o.pos.x - f.pos.x, dz = o.pos.z - f.pos.z;
+    const d = Math.hypot(dx, dz);
+    it.mx = d > 0.9 ? dx / d : 0;
+    it.mz = d > 0.9 ? dz / d : 0;
+    // swing early while the pull is still on, or it chains this fighter first
+    const pull = this.m.fighters.some((e) => e.data.vortex && e.data.vortex.active && !this.m.allies(f, e) && e.data.vortex.pos.distanceTo(o.pos) < 1);
+    if (!f.action && d < (pull ? 2.3 : 1.6)) it.attack = true;
+  }
+
   preferredRange() {
     const id = this.f.def.id;
     if (id === 'blaze' && this.f.cooldowns[0] <= 0) return 6;
@@ -126,12 +148,6 @@ export class AI {
     })();
     const usePower = () => Math.random() < L.powerChance;
     const enemiesNear = (rad) => this.m.fighters.filter((o) => o !== f && !o.out && o.state !== 'dying' && !this.m.allies(f, o) && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < rad).length;
-
-    // going to free a teammate: a plain hit breaks the chains, no powers
-    if (this.m.allies(f, tg)) {
-      if (d < 1.6 && facing && f.state === 'normal' && !f.action) it.attack = true;
-      return;
-    }
 
     if (id === 'reaper' && f.data.hasScythe) {
       if (f.cooldowns[0] <= 0 && d < 4.5 && usePower()) { it.p1 = true; return; }

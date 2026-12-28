@@ -45,7 +45,7 @@ Everyone starts with 3 hearts. Hits raise your damage percent, and the higher it
 ## The fighters
 
 **Reaper.** The weakest fighter. With bare fists he barely hurts anyone. A glowing scythe appears somewhere on the island, and only he can pick it up. With it he unlocks:
-- *Ground Smash.* Cracks spread out from him in every direction and the ground opens into a pit around him while he stands on a pillar of rock. The result is random. Orange cracks mean a weak smash: anyone who falls in loses a heart and gets flung far across the island. Red cracks mean a strong smash: anyone who falls in is out. Jumping at the right moment saves you.
+- *Ground Smash.* Cracks spread out from him in every direction and the ground opens into a pit around him while he stands on a pillar of rock. The result is random. Orange cracks mean a weak smash: anyone who falls in loses a heart and gets flung far across the island. Red cracks mean a strong smash: anyone who falls in is out. Get out of the ring as it opens to save yourself. Jumping in place is not enough.
 - *Swing Shield.* He swings the scythe and a wall of tentacles rises in front of him and blocks attacks and fireballs from the front.
 
 The scythe crumbles after 20 seconds, or when he loses a heart, and a new one appears later.

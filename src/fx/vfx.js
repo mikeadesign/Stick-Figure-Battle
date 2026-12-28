@@ -821,7 +821,12 @@ export class FX {
   }
   add(e) { this.list.push(e); return e; }
   update(dt) {
-    this.list = this.list.filter((e) => e.update(dt) !== false);
+    // An effect can add another one while it updates (a thrown chain adds its
+    // pull when it lands), so collect those in a fresh list and keep them.
+    const current = this.list;
+    this.list = [];
+    const alive = current.filter((e) => e.update(dt) !== false);
+    this.list = alive.concat(this.list);
   }
   clear() {
     for (const e of this.list) {
