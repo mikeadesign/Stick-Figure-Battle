@@ -110,6 +110,11 @@ export class Audio {
       case 'block': this.tone(o, { type: 'triangle', f0: 300, f1: 200, t: 0.15, v: 0.3 }); this.hiss(o, { t: 0.12, v: 0.3, f0: 1500, f1: 400, type: 'bandpass', q: 2 }); break;
       case 'scythe': this.hiss(o, { t: 0.22, v: 0.3, f0: 2000, f1: 6000, type: 'bandpass', q: 5 }); break;
       case 'charge': this.tone(o, { type: 'sine', f0: 200 * P, f1: 800 * P, t: 0.45, v: 0.15 }); break;
+      case 'smashWarn':
+        // a harsh two note alarm beep, unlike any other sound in the game
+        this.tone(o, { type: 'sawtooth', f0: 620 * P, f1: 620 * P, t: 0.14, v: 0.3 });
+        this.tone(o, { type: 'square', f0: 877 * P, f1: 877 * P, t: 0.14, v: 0.2 });
+        break;
       case 'fireball': this.hiss(o, { t: 0.45, v: 0.45, f0: 800, f1: 200, type: 'lowpass' }); this.tone(o, { type: 'sawtooth', f0: 140, f1: 60, t: 0.3, v: 0.12 }); break;
       case 'rocket': this.hiss(o, { t: 0.8, v: 0.5, f0: 300, f1: 2500, type: 'bandpass', q: 1 }); break;
       case 'boom': this.tone(o, { f0: 140 * P, f1: 35, t: 0.5, v: 0.8 }); this.hiss(o, { t: 0.6, v: 0.55, f0: 2500, f1: 100 }); break;

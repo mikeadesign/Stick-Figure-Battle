@@ -1,7 +1,23 @@
 import * as THREE from 'three';
 import { GroundSmash, TentacleShield, Vortex, ChainLine, ChainWrap, ShockRing, Fireball, Lightning, makeScythe, getGlowTex, decalGeometry } from '../fx/vfx.js';
 import { Burst } from '../fx/vfx.js';
+import { ACTIONS } from './poses.js';
 void getGlowTex;
+
+// ============================================================ Ground Smash tuning
+// Seconds from the start of the smash until the cracks open. A strong smash
+// turns the scythe red and sounds its alarm this long before the cracks. The
+// windup pose stretches to match, on weak smashes too.
+export const SMASH_WARNING = 0.5;
+export const SMASH_STRONG_CHANCE = 0.22;
+export const SMASH_HOLE_RADIUS = 3.9;
+
+// True from the start of a strong smash until its swing ends or is interrupted.
+export const strongSmashWarning = (f) => !!f.action && f.action.strongSmash === true;
+
+// The drawn pose lands its swing at 0.5 seconds. Stretch the windup to fit the
+// warning, and leave the recovery after it at its normal speed.
+const smashKeys = () => ACTIONS.groundSmash.map(([t, pose]) => [t < 0.5 ? t * (SMASH_WARNING / 0.5) : t + SMASH_WARNING - 0.5, pose]);
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -150,14 +166,20 @@ const REAPER = {
         if (!f.data.hasScythe) { m.sfx('locked', f.pos); f.cooldowns[0] = 0.5; return; }
         f.cooldowns[0] = this.cd;
         f.aimAssist(6, 1.2);
-        f.startAction('groundSmash', {
+        // rolled up front so a strong smash can warn everyone before it lands
+        const strong = Math.random() < SMASH_STRONG_CHANCE;
+        // strong: three rising alarm beeps. Weak: only a soft whoosh.
+        const sounds = strong
+          ? [0, 1, 2].map((i) => [SMASH_WARNING * i / 3, () => m.sfx('smashWarn', f.pos, 1 + i * 0.2)])
+          : [[SMASH_WARNING * 0.6, () => m.sfx('whoosh', f.pos, 0.5)]];
+        const action = f.startAction('groundSmash', {
+          keys: smashKeys(),
           events: [
-            [0.05, () => m.sfx('charge', f.pos)],
-            [0.5, () => {
+            ...sounds,
+            [SMASH_WARNING, () => {
               const p = f.pos.clone();
               p.y = m.terrain.heightAt(p.x, p.z);
-              const strong = Math.random() < 0.22;
-              const smash = m.fx.add(new GroundSmash(m.fx, p, { radius: 5.0, holeRadius: 3.9, strong, pillarRadius: 0.75 }));
+              const smash = m.fx.add(new GroundSmash(m.fx, p, { radius: 5.0, holeRadius: SMASH_HOLE_RADIUS, strong, pillarRadius: 0.75 }));
               smash.owner = f;
               smash.captured = new Set();
               f.data.smash = smash;
@@ -169,6 +191,7 @@ const REAPER = {
             }],
           ],
         });
+        action.strongSmash = strong;
       },
     },
     {
@@ -202,8 +225,11 @@ const REAPER = {
     if (sh && !sh.up && sh.t > sh.dur + 0.3) f.data.shield = null;
     // scythe edge glows brighter right after a power
     if (f.data.scytheMesh) {
-      const g = f.data.scytheMesh.userData.glow;
-      g.color.setHSL(0.78, 1, 0.6 + Math.sin(f.t * 6) * 0.1);
+      const { glow, setRed } = f.data.scytheMesh.userData;
+      const red = strongSmashWarning(f);
+      if (red) glow.color.set('#ff1a1a');
+      else glow.color.setHSL(0.78, 1, 0.6 + Math.sin(f.t * 6) * 0.1);
+      setRed(red, Math.sin(f.t * 40));
     }
     // hole capture
     const s = f.data.smash;

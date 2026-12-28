@@ -30,12 +30,23 @@ thunder clap) were added so a match has four fighters. All names are working nam
 each one is set in one place, the `name` field in `src/game/characters.js`.
 
 Ground Smash (Reaper): the scythe slams down and the ground opens in a ring around him
-while he stays standing on a rock pillar. The result is random and is rolled when the
-scythe lands, about half a second before the hole opens: 22 percent strong, where anyone
-in the hole loses all three hearts, and 78 percent weak, where they lose one heart and
-get flung across the island, landing at least 11 m from the hole. The cracks are red for
-strong and orange for weak. You avoid it by getting out of the ring, not by jumping in
-place, because the hole stays open for almost 3 seconds.
+while he stays standing on a rock pillar. The result is random and is rolled the moment
+the smash starts: 22 percent strong, where anyone in the hole loses all three hearts, and
+78 percent weak, where they lose one heart and get flung across the island, landing at
+least 11 m from the hole. A strong roll gives a warning for 0.5 seconds before the cracks
+open: the whole scythe turns red and three rising alarm beeps play. A weak roll keeps its
+normal look and only makes a soft whoosh. The hole opens about half a second after the
+cracks, so there is about 1 second to get out. The warning time is `SMASH_WARNING` in
+`src/game/characters.js`, and it sets the windup of both rolls. Hitting the Reaper before
+the scythe lands stops the smash. The cracks are red for strong and orange for weak. You
+avoid it by getting out of the ring, not by jumping in place, because the hole stays open
+for almost 3 seconds.
+
+Computer fighters react to the strong warning by running out of the ring, and jump if the
+hole is about to catch them. Easy notices 10 percent of the time, Normal 60 percent, and
+Hard 95 percent, and Hard is the fastest to react. One that notices also waits for the
+hole to close before chasing or dashing across it. One that is stuck in place, such as
+Chain Flip holding a thrown chain, still gets caught.
 
 Swing Shield (Reaper): lasts 3.2 seconds, covers the front only, and blocks every hit
 from the front except Backflip Quake. That includes melee, fireballs, Flame Rocket,
@@ -59,20 +70,14 @@ hit frees them. After escaping, a fighter can't be trapped again for 3 seconds.
 
 ## Backlog, in order
 
-1. Telegraph the Ground Smash roll. Keep the odds, but roll before the smash. On a
-strong roll the scythe glows red with a sound cue for about half a second before the
-cracks open. The weak roll gets no glow or a calmer color. Done when a strong roll is
-always visibly and audibly warned, the odds are unchanged, and computer fighters react
-to the warning on Normal and Hard.
-
-2. Catch up power cards between rounds. Losers of a round pick an upgrade card, so a
+1. Catch up power cards between rounds. Losers of a round pick an upgrade card, so a
 seven year old playing his dad stays in it. Needs a multi round match first. Open
 questions: best of three or first to a set number of wins, who picks, how many cards
 are offered (three suggested), whether cards last the whole match, and how computer
 fighters pick. Done when multi round matches exist, losers pick cards between rounds,
 picks visibly change play, and team mode handles it sensibly.
 
-3. Make the drawings the art style. A pencil line look on fighters, paper texture in
+2. Make the drawings the art style. A pencil line look on fighters, paper texture in
 menus and HUD, and the original sketch on each fighter's select card. Prototype on one
 fighter first. Stretch goal: turn a photographed sketch into a skin or weapon. The
 original sketches need to be supplied as image files. Done when the game reads as hand

@@ -748,6 +748,30 @@ export function makeScythe() {
   collar.position.y = 1.08;
   g.add(collar);
   g.userData.glow = glow;
+
+  // Warning look for a strong Ground Smash: the whole scythe turns red, with one
+  // soft halo on the blade so it still reads on a phone.
+  const solid = [wood, steel].map((mat) => ({ mat, color: mat.color.clone(), metalness: mat.metalness }));
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: getGlowTex(), color: '#ff0000', transparent: true, depthWrite: false, toneMapped: false }));
+  halo.position.set(-0.45, 1.2, 0);
+  halo.visible = false;
+  g.add(halo);
+  g.userData.red = false;
+  g.userData.setRed = (on, pulse = 1) => {
+    if (on) {
+      halo.scale.setScalar(2.1 + pulse * 0.4);
+      for (const s of solid) s.mat.emissiveIntensity = 0.7 + pulse * 0.3;
+    }
+    if (on === g.userData.red) return;
+    g.userData.red = on;
+    halo.visible = on;
+    for (const s of solid) {
+      s.mat.color.copy(s.color);
+      if (on) s.mat.color.set('#7a0000');
+      s.mat.metalness = on ? 0 : s.metalness;
+      s.mat.emissive.set(on ? '#ff0000' : '#000000');
+    }
+  };
   return g;
 }
 
