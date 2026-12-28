@@ -114,6 +114,7 @@ function captureInHole(victim, smash, strong, attacker) {
         f.vel.set((target.x - f.pos.x) / T, 0, (target.z - f.pos.z) / T);
         f.vel.y = (target.y - f.pos.y + 0.5 * 28 * 0.55 * T * T) / T;
         f.state = 'flung';
+        f.onGround = false; // otherwise ground friction eats the throw
         f.data.holeScale = 1;
         f.spinRate = 11;
         m.sfx('boing', f.pos);

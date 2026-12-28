@@ -7,7 +7,7 @@ and higher percent means bigger knockback. Getting knocked into the ocean costs 
 three hearts, and the fighter drops back in with damage reset to zero. The last fighter
 standing wins. After 100 seconds of fighting the tide rises and the island shrinks, so
 matches end. In 36 test matches with four computer fighters, every match ended, in about
-1.5 to 3.7 minutes. Computer fighters play on Easy, Normal, or Hard. Keyboard, gamepad,
+1.4 to 3.7 minutes. Computer fighters play on Easy, Normal, or Hard. Keyboard, gamepad,
 and touch all work.
 
 ## Local multiplayer
@@ -25,19 +25,16 @@ one human, every controller drives that fighter.
 Reaper is the weakest fighter until he picks up his scythe, and both of his powers are
 locked without it. Chain Flip is built around two powers that hit a big area. Both come
 from my son's character sheets. Blaze (fireball, flame rocket) and Zip (lightning dash,
-thunder clap) were added so a match has four fighters. All names are working names. They
-are set in `src/game/characters.js`, except that the scythe pickup message in
-`src/game/match.js` has the name Reaper typed into it.
+thunder clap) were added so a match has four fighters. All names are working names, and
+each one is set in one place, the `name` field in `src/game/characters.js`.
 
 Ground Smash (Reaper): the scythe slams down and the ground opens in a ring around him
 while he stays standing on a rock pillar. The result is random and is rolled when the
 scythe lands, about half a second before the hole opens: 22 percent strong, where anyone
-in the hole loses all three hearts, and 78 percent weak, where they lose one heart. The
-cracks are red for strong and orange for weak. After a weak smash, a fighter who was
-standing on the ground pops up and lands about 1 m from where they fell in. Only a
-fighter caught just above the ground is flung across the island. The hole stays dangerous
-for almost 3 seconds, so jumping straight up isn't enough. Jumping out of the ring as it
-opens avoids it.
+in the hole loses all three hearts, and 78 percent weak, where they lose one heart and
+get flung across the island, landing at least 11 m from the hole. The cracks are red for
+strong and orange for weak. The hole stays dangerous for almost 3 seconds, so jumping
+straight up isn't enough. Jumping out of the ring as it opens avoids it.
 
 Swing Shield (Reaper): lasts 3.2 seconds, covers the front only, and blocks melee,
 fireballs, Flame Rocket, Lightning Dash, and Thunder Clap. It does not block Backflip
@@ -54,9 +51,8 @@ damage. Fighters in the air are safe, and Chain Flip can't hurt himself.
 
 Chain Slam (Chain Flip): a trap, not a damage power. A tap slams the chain close, and
 that pull lasts 2.2 seconds and can trap Chain Flip himself. A hold aims a throw up to
-11 m away. He stands still holding the chain for about 3 seconds, but the pull at the
-landing spot doesn't stop when he moves again. The chain stays attached and the pull stays
-on, with no swirl drawn on the ground, until his next Chain Slam or the end of the match. Trapped fighters stay stuck for 2.6 seconds and lose no hearts. A
+11 m away. The pull where it lands lasts 2.6 seconds, and he stands still holding the
+chain until it ends. Trapped fighters stay stuck for 2.6 seconds and lose no hearts. A
 hit frees them. After escaping, a fighter can't be trapped again for 3 seconds.
 
 ## Backlog, in order

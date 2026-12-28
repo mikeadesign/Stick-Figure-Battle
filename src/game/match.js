@@ -218,7 +218,7 @@ export class Match {
       this.particles.smoke(S.pos, '#7a4aa8', 10, 1.2);
       this.particles.hitSpark(reaper.chest(), '#d6b4ff', 24, 1.4);
       this.sfx('powerup', reaper.pos);
-      this.announce('Reaper has the SCYTHE!', '#c79bff');
+      this.announce(`${reaper.name} has the SCYTHE!`, '#c79bff');
       this.flash('#b37aff', 0.25);
     }
   }
