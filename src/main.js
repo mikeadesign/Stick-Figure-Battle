@@ -8,6 +8,7 @@ import * as Poses from './game/poses.js';
 import { Input } from './game/input.js';
 import { Audio } from './audio.js';
 import { UI } from './ui/ui.js';
+import { PadDebug } from './ui/padDebug.js';
 import { AI } from './game/ai.js';
 
 const params = new URLSearchParams(location.search);
@@ -34,6 +35,21 @@ const ui = new UI(document.getElementById('ui'), {
   onRematch: () => startGame(lastChoice),
 });
 let lastChoice = null;
+
+// Gamepad debug overlay (backquote key, or ?pads in the address).
+// Says who each pad belongs to right now.
+const padDebug = new PadDebug((i) => {
+  const dev = 'pad:' + i;
+  if (mode === 'play' && match && !match.demo) {
+    const f = match.humans.find((h) => h.device === dev);
+    if (f) return `P${f.num} · ${f.name}`;
+    const solo = match.humans.length === 1 && match.humans[0].device === 'all';
+    if (solo) return `P1 · ${match.humans[0].name} (playing alone, every controller works)`;
+    return '';
+  }
+  const n = ui.players.findIndex((p) => p.device === dev);
+  return n >= 0 ? `P${n + 1} on fighter select${ui.players[n].locked ? ', locked in' : ''}` : '';
+});
 
 function resize() {
   stage.resize(window.innerWidth, window.innerHeight);
@@ -153,6 +169,7 @@ function humansDone() {
 function frame(dt, draw = true) {
   time += dt;
   input.poll();
+  padDebug.update();
   if (mode === 'menu') {
     ui.syncPads(input.connectedPads());
     ui.handlePad(input.padEvents);

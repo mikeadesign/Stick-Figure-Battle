@@ -244,3 +244,30 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe0f0; fon
 .edge-arrow svg { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 3px 0 rgba(23,23,28,.5)); }
 .edge-arrow span { position: relative; font-family: 'Bangers'; font-size: 15px; color: #fff; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; }
 @keyframes edgePulse { to { transform: scale(1.15); } }
+
+/* ---------- gamepad debug overlay ---------- */
+.pad-debug { position: fixed; top: 10px; left: 10px; z-index: 50; width: min(460px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow-y: auto; pointer-events: none; background: rgba(17, 17, 22, .9); color: #f3f1ea; border: 2px solid #fff3; border-radius: 12px; padding: 10px 12px; font: 600 12px/1.35 'Nunito', system-ui, sans-serif; }
+.pd-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.pd-head b { font-size: 15px; }
+.pd-head span, .pd-id, .pd-last { opacity: .75; }
+.pd-empty { padding: 8px 0; }
+.pd-pad { border-top: 1px solid #fff2; padding: 8px 0; }
+.pd-title { display: flex; gap: 8px; align-items: center; }
+.pd-idx { font-weight: 900; font-size: 14px; }
+.pd-who { background: #ffd23f; color: #17171c; border-radius: 6px; padding: 0 6px; font-weight: 900; }
+.pd-who.off { background: #fff2; color: #f3f1ea; }
+.pd-id { word-break: break-all; margin: 2px 0 4px; }
+.pd-map { border-radius: 6px; padding: 2px 6px; display: inline-block; margin-bottom: 6px; }
+.pd-map.ok { background: #1f7a3d; }
+.pd-map.warn { background: #a3461b; }
+.pd-btns { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.pd-b { width: 26px; height: 22px; border-radius: 6px; background: #fff1; border: 1px solid #fff3; display: flex; align-items: center; justify-content: center; font-weight: 900; }
+.pd-b.on { background: #ffd23f; color: #17171c; border-color: #ffd23f; }
+.pd-axes { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; }
+.pd-axis { display: flex; align-items: center; gap: 5px; }
+.pd-axis i { font-style: normal; opacity: .7; }
+.pd-axis em { position: relative; width: 70px; height: 8px; border-radius: 4px; background: #fff2; }
+.pd-axis s { position: absolute; top: -2px; width: 4px; height: 12px; margin-left: -2px; background: #ffd23f; border-radius: 2px; }
+.pd-axis u { text-decoration: none; width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.pd-key { border-top: 1px solid #fff2; padding-top: 6px; display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; opacity: .8; font-size: 11px; }
+.pd-key b { display: inline-block; width: 18px; }
