@@ -130,14 +130,15 @@ export class Input {
     if (device === 'kb') this.readKeyboard(intent);
     else if (device.startsWith('pad:')) this.readPad(+device.slice(4), intent);
     else {
-      // merged: keyboard and touch, then the first gamepad, as before
+      // merged: keyboard and touch plus every gamepad, so one person playing
+      // alone can use whichever controller they picked up
       this.readKeyboard(intent);
-      const first = [...this.pads.keys()].sort((a, b) => a - b)[0];
-      if (first !== undefined) {
+      let padMoved = false;
+      for (const i of [...this.pads.keys()].sort((a, b) => a - b)) {
         const pad = this.blank();
-        this.readPad(first, pad);
-        // a moving stick wins over the keys, as before
-        if (pad.mx || pad.mz) { intent.mx = pad.mx; intent.mz = pad.mz; }
+        this.readPad(i, pad);
+        // a moving stick wins over the keys
+        if ((pad.mx || pad.mz) && !padMoved) { intent.mx = pad.mx; intent.mz = pad.mz; padMoved = true; }
         for (const k of ['jump', 'attack', 'p1', 'p2', 'p2Held', 'pause']) intent[k] = intent[k] || pad[k];
       }
     }

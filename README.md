@@ -32,7 +32,11 @@ On the fighter select screen, press A on a gamepad to join. Move left and right 
 
 **Teams** is two against two, Red against Blue. The first two players start on Red. Press X on a gamepad, or click the team button, to switch sides (a team can hold two people at most, and the computer fills the rest). Teammates can't hurt each other with hits or powers, fireballs fly right through them, and hitting a teammate who is wrapped in chains breaks them free. Computer teammates will come and free you too. A team wins when both of the other team's fighters are out.
 
-When one person plays alone, the keyboard and the first gamepad both control the same fighter, the same as before multiplayer was added. Start pauses and A resumes; on the results screen A plays again and B goes back to fighter select.
+When one person plays alone, the keyboard and every connected gamepad all control the same fighter, so it doesn't matter which controller they pick up. Start pauses and A resumes; on the results screen A plays again and B goes back to fighter select.
+
+### Checking a controller
+
+Press the backquote key (`, above Tab) to open the gamepad check, or add `?pads` to the address to open it on load. It lists every controller the browser sees with its name, who it belongs to right now, each button by number (lit while held, with what the game uses it for) and the stick values. A green "Standard layout" line means the buttons should match the labels. An orange "Unknown layout" line means the browser didn't recognize the controller, so press each button and compare the number that lights up with the key at the bottom. If they don't match, that controller needs its own mapping. Browsers hide controllers until a button is pressed, so press one if the list is empty.
 
 ## How a match works
 
