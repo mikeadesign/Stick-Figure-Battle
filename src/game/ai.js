@@ -2,11 +2,25 @@
 // water, use their powers when the situation fits and make mistakes at a
 // rate that depends on difficulty.
 
+import { SMASH_HOLE_RADIUS, strongSmashWarning } from './characters.js';
+
+// smashNotice is the chance to react to a strong Ground Smash warning, and
+// smashReact is about how many seconds that takes.
 const LEVELS = {
-  easy: { react: 0.42, attackRate: 0.35, powerChance: 0.35, edgeCare: 0.7, block: 0.1 },
-  normal: { react: 0.24, attackRate: 0.6, powerChance: 0.6, edgeCare: 0.9, block: 0.35 },
-  hard: { react: 0.12, attackRate: 0.85, powerChance: 0.85, edgeCare: 1.0, block: 0.6 },
+  easy: { react: 0.42, attackRate: 0.35, powerChance: 0.35, edgeCare: 0.7, block: 0.1, smashNotice: 0.1, smashReact: 0.4 },
+  normal: { react: 0.24, attackRate: 0.6, powerChance: 0.6, edgeCare: 0.9, block: 0.35, smashNotice: 0.6, smashReact: 0.25 },
+  hard: { react: 0.12, attackRate: 0.85, powerChance: 0.85, edgeCare: 1.0, block: 0.6, smashNotice: 0.95, smashReact: 0.12 },
 };
+
+// far enough from the Reaper that the hole can't reach
+const SMASH_SAFE_RADIUS = SMASH_HOLE_RADIUS + 0.6;
+
+// distance from p to the straight line between a and b, on the ground
+function distToPath(p, a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z;
+  const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(a.x + dx * k - p.x, a.z + dz * k - p.z);
+}
 
 export class AI {
   constructor(f, match, difficulty = 'normal') {
@@ -19,6 +33,8 @@ export class AI {
     this.holdP2 = 0;
     this.wander = Math.random() * 6.28;
     this.retargetT = 0;
+    this.smashSeen = null;  // the last strong smash this fighter made up its mind about
+    this.smashDodge = null; // { by, wait, center, exit } while getting away from one
   }
 
   think(dt) {
@@ -33,7 +49,8 @@ export class AI {
       return it;
     }
     it.p2Held = false;
-    // dodge a Ground Smash by jumping just as the hole opens
+    if (this.dodgeStrongSmash(dt)) return it;
+    // hop as the hole of any Ground Smash opens, warned or not
     for (const o of m.fighters) {
       const sm = o.data.smash;
       if (!sm || o === f || sm.dodged?.has(f)) continue;
@@ -78,6 +95,8 @@ export class AI {
     if (f.def.id === 'reaper' && !f.data.hasScythe && m.scythe.obj) {
       const p = m.scythe.pos;
       gx = p.x - f.pos.x; gz = p.z - f.pos.z;
+    } else if (tg && this.smashInTheWay(tg.pos)) {
+      // wait for the hole to close instead of chasing or dashing across it
     } else if (tg) {
       const dx = tg.pos.x - f.pos.x, dz = tg.pos.z - f.pos.z;
       const d = Math.hypot(dx, dz) || 1;
@@ -112,6 +131,62 @@ export class AI {
     it.mx = len > 0.05 ? gx / len : 0;
     it.mz = len > 0.05 ? gz / len : 0;
     return it;
+  }
+
+  // See the red scythe of a strong Ground Smash and run out of the ring. Jumps
+  // only if the hole is about to catch up, and keeps running in the air.
+  // Returns true while it is in charge of this fighter.
+  dodgeStrongSmash(dt) {
+    const f = this.f, m = this.m, it = this.intent, L = this.L;
+    const by = m.fighters.find((o) => o !== f && !m.allies(f, o) && strongSmashWarning(o));
+    if (by && by.action !== this.smashSeen) {
+      this.smashSeen = by.action;
+      this.smashDodge = Math.random() < L.smashNotice ? { by, wait: L.smashReact * (0.7 + Math.random() * 0.6), center: by.pos.clone(), exit: null } : null;
+    }
+    const dodge = this.smashDodge;
+    if (!dodge) return false;
+    const smash = dodge.by.data.smash;
+    // the hole closed again, or a hit stopped the smash
+    if (!smash && !strongSmashWarning(dodge.by)) { this.smashDodge = null; return false; }
+    dodge.wait -= dt;
+    if (dodge.wait > 0) return false;
+    if (f.state !== 'normal') { dodge.exit = null; return false; }
+    const c = dodge.center.copy(smash ? smash.pos : dodge.by.pos);
+    const d = Math.hypot(f.pos.x - c.x, f.pos.z - c.z);
+    if (d > SMASH_SAFE_RADIUS) return false;
+    if (!dodge.exit) dodge.exit = this.smashExit(c);
+    const dx = dodge.exit.x - f.pos.x, dz = dodge.exit.z - f.pos.z, len = Math.hypot(dx, dz) || 1;
+    it.mx = dx / len; it.mz = dz / len;
+    if (smash && smash.holeRadiusNow > 0 && d < SMASH_HOLE_RADIUS) {
+      if (f.onGround) it.jump = smash.holeRadiusNow > d - 1.2;
+      else if (f.vel.y < -3) it.jump = true;
+    }
+    return true;
+  }
+
+  // The closest dry spot outside the ring around c, with no tree, rock, or
+  // Reaper on the straight line to it.
+  smashExit(c) {
+    const f = this.f, m = this.m, r = SMASH_SAFE_RADIUS + 0.4;
+    const from = Math.atan2(f.pos.z - c.z, f.pos.x - c.x);
+    const at = (a) => ({ x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r });
+    const start = Math.hypot(f.pos.x - c.x, f.pos.z - c.z);
+    for (let i = 0; i < 16; i++) {
+      // straight out first, then a little further to each side
+      const p = at(from + Math.ceil(i / 2) * (i % 2 ? 1 : -1) * 0.25);
+      if (!m.terrain.isLand(p.x, p.z, 0.3)) continue;
+      if (!m.terrain.isLand((p.x + f.pos.x) / 2, (p.z + f.pos.z) / 2, 0.3)) continue;
+      if (distToPath(c, f.pos, p) < Math.min(1, start) - 0.01) continue;
+      if (m.colliders.some((o) => distToPath(o, f.pos, p) < o.r + 0.4)) continue;
+      return p;
+    }
+    return at(from);
+  }
+
+  // Would going straight to p cross the strong hole this fighter just escaped?
+  smashInTheWay(p) {
+    const dodge = this.smashDodge;
+    return !!dodge && dodge.wait <= 0 && distToPath(dodge.center, this.f.pos, p) < SMASH_SAFE_RADIUS;
   }
 
   // a teammate stuck in chains, close enough to reach in time
