@@ -6,6 +6,12 @@ standard a professional game developer would respect. Full rules, fighters, and 
 backlog are in docs/design.md. Read it before any gameplay change, and update it in
 the same commit whenever a rule, number, or fighter changes.
 
+## Game design
+
+Read docs/game-design.md before any gameplay, fighter, power or stage work. Every new
+fighter and stage must follow its design rules. When a change alters a rule or a tuned
+number, update docs/game-design.md in the same pull request.
+
 ## Commands
 
 ```bash
