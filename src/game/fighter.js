@@ -5,14 +5,22 @@ import { DizzyStars, makeBlobShadow } from '../fx/vfx.js';
 import { clamp } from '../util/noise.js';
 
 const GRAVITY = 28;
+// Red and Blue teams, picked to stand apart from the four fighters' own colors
+export const TEAM_COLORS = ['#ff2d55', '#2b5cff'];
+export const TEAM_NAMES = ['Red Team', 'Blue Team'];
 const _v = new THREE.Vector3();
 
 export class Fighter {
-  constructor(match, def, index, isPlayer) {
+  // opts.num is the player number shown over a human's head (P1 to P4).
+  // opts.team is 0 or 1 in team mode, -1 otherwise.
+  constructor(match, def, index, isPlayer, { num = 1, team = -1 } = {}) {
     this.match = match;
     this.def = def;
     this.index = index;
     this.isPlayer = isPlayer;
+    this.num = num;
+    this.team = team;
+    const teamColor = team >= 0 ? TEAM_COLORS[team] : null;
     this.name = def.name;
     this.rig = new StickRig(def);
     match.scene.add(this.rig.root);
@@ -22,7 +30,7 @@ export class Fighter {
     this.blob = makeBlobShadow();
     match.scene.add(this.blob);
     // team ring under the feet so everyone can find their fighter
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 40), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.85, depthWrite: false }));
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 40), new THREE.MeshBasicMaterial({ color: teamColor || def.color, transparent: true, opacity: 0.85, depthWrite: false }));
     this.ring.rotation.x = -Math.PI / 2;
     this.ring.renderOrder = 2;
     match.scene.add(this.ring);
@@ -38,7 +46,7 @@ export class Fighter {
       dctx.strokeStyle = '#ffffff'; dctx.lineWidth = 14; dctx.setLineDash([30, 18]);
       dctx.beginPath(); dctx.arc(128, 128, 112, 0, Math.PI * 2); dctx.stroke();
       const dtex = new THREE.CanvasTexture(dcv);
-      this.playerDisc = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), new THREE.MeshBasicMaterial({ map: dtex, color: def.color, transparent: true, depthWrite: false, toneMapped: false }));
+      this.playerDisc = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.1), new THREE.MeshBasicMaterial({ map: dtex, color: teamColor || def.color, transparent: true, depthWrite: false, toneMapped: false }));
       this.playerDisc.rotation.x = -Math.PI / 2;
       this.playerDisc.renderOrder = 2;
       match.scene.add(this.playerDisc);
@@ -49,7 +57,7 @@ export class Fighter {
       ctx.beginPath(); ctx.moveTo(24, 40); ctx.lineTo(104, 40); ctx.lineTo(64, 104); ctx.closePath();
       ctx.fillStyle = def.color; ctx.fill(); ctx.lineWidth = 10; ctx.strokeStyle = '#17171c'; ctx.stroke();
       ctx.font = '900 38px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#17171c'; ctx.lineWidth = 7;
-      ctx.strokeText('P1', 64, 28); ctx.fillText('P1', 64, 28);
+      ctx.strokeText('P' + num, 64, 28); ctx.fillText('P' + num, 64, 28);
       const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
       this.marker = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false }));
       this.marker.scale.setScalar(0.75);
@@ -137,6 +145,8 @@ export class Fighter {
     let best = null, bd = range;
     for (const o of this.match.fighters) {
       if (o === this || o.out || o.state === 'respawn') continue;
+      // skip teammates, unless they're in chains and need a hit to get out
+      if (this.match.allies(this, o) && o.state !== 'trapped') continue;
       const dx = o.pos.x - this.pos.x, dz = o.pos.z - this.pos.z;
       const d = Math.hypot(dx, dz);
       if (d > bd) continue;

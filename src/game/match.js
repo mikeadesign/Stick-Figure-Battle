@@ -9,7 +9,10 @@ import { clamp, damp } from '../util/noise.js';
 const SPAWNS = [[0, 5.5], [5.5, 0], [0, -5.5], [-5.5, 0]];
 
 export class Match {
-  constructor(stage, { playerChar = 0, difficulty = 'normal', audio, ui, demo = false } = {}) {
+  // slots: [{ ci, human, device, num, team }] in HUD order, humans first.
+  // Without slots it builds the classic setup: one human (or none in the
+  // demo) against three computer fighters.
+  constructor(stage, { slots, playerChar = 0, difficulty = 'normal', teams = false, audio, ui, demo = false } = {}) {
     this.stage = stage;
     this.scene = stage.scene;
     this.terrain = stage.terrain;
@@ -32,21 +35,29 @@ export class Match {
     this.phase = 'countdown';
     this.phaseT = 0;
     this.winner = null;
+    this.winnerTeam = -1;
     this.difficulty = difficulty;
+    this.teams = !!teams;
     this.lastCount = 4;
 
-    // player is always fighter 0 in the HUD; others in roster order
-    const order = [playerChar, ...[0, 1, 2, 3].filter((i) => i !== playerChar)];
-    order.forEach((ci, slot) => {
-      const def = CHARACTERS[ci];
-      const f = new Fighter(this, def, slot, slot === 0 && !demo);
+    if (!slots) {
+      const order = [playerChar, ...[0, 1, 2, 3].filter((i) => i !== playerChar)];
+      slots = order.map((ci, i) => ({ ci, human: i === 0 && !demo, device: 'all', num: 1, team: i < 2 ? 0 : 1 }));
+    }
+    this.slots = slots;
+    slots.forEach((sl, slot) => {
+      const def = CHARACTERS[sl.ci];
+      const f = new Fighter(this, def, slot, !!sl.human, { num: sl.num, team: this.teams ? sl.team : -1 });
+      f.device = sl.device || 'all';
       if (def.accessory) def.accessory(f.rig);
       const [x, z] = SPAWNS[slot];
       f.spawn(x, z, Math.atan2(-x, -z));
       if (!f.isPlayer) f.ai = new AI(f, this, difficulty);
       this.fighters.push(f);
     });
-    this.player = this.fighters[0];
+    this.humans = this.fighters.filter((f) => f.isPlayer);
+    // the first human, kept for code that only cares about one player
+    this.player = this.humans[0] || this.fighters[0];
 
     // scythe pickup for the Reaper
     this.scythe = { cooldown: 3.5, obj: null, pos: null };
@@ -65,8 +76,21 @@ export class Match {
   announce(text, color) { if (this.ui) this.ui.announce(text, color); }
   flash(color, t) { if (this.ui) this.ui.flash(color, t); }
 
+  // Teammates can't hurt each other. Outside team mode nobody is an ally.
+  allies(a, b) { return this.teams && a !== b && a.team === b.team; }
+
   hit(attacker, target, o) {
     if (target.out || target === attacker) return 0;
+    if (this.allies(attacker, target)) {
+      // a teammate's hit breaks you out of chains instead of hurting you
+      if (target.state === 'trapped' && target.trappedT > 0.05) {
+        target.trappedT = 0.001;
+        this.particles.hitSpark(target.chest(), '#9fd2ff', 10);
+        this.sfx('clank', target.pos, 1.2);
+        this.announce(`${attacker.name} freed ${target.name}!`, '#9fd2ff');
+      }
+      return 0;
+    }
     if (target.invuln > 0 || ['respawn', 'holefall', 'flung', 'dying'].includes(target.state)) return 0;
     const sh = target.data.shield;
     if (!o.noBlock && sh && sh.blocks(attacker.pos)) {
@@ -115,10 +139,13 @@ export class Match {
     this.announce(`${f.name} is OUT!`, f.def.color);
     this.sfx('out');
     const alive = this.fighters.filter((x) => !x.out);
-    if (alive.length <= 1 && this.phase === 'fight') {
+    const over = this.teams ? new Set(alive.map((x) => x.team)).size <= 1 : alive.length <= 1;
+    if (over && this.phase === 'fight') {
       this.phase = 'end';
       this.phaseT = 0;
-      this.winner = alive[0] || null;
+      // in team mode the camera follows the winning team's best placed fighter
+      this.winner = alive.find((x) => x.isPlayer) || alive[0] || null;
+      this.winnerTeam = this.teams && this.winner ? this.winner.team : -1;
       this.slowmo = 1.2;
     }
   }
@@ -197,7 +224,9 @@ export class Match {
   }
 
   // ------------------------------------------------------------ update
-  update(rawDt, playerIntent) {
+  // intents is either one intent for this.player (single human, and the test
+  // scripts) or an array of intents indexed by fighter slot.
+  update(rawDt, intents) {
     let dt = Math.min(rawDt, 1 / 20);
     // time effects
     if (this.hitstop > 0) { this.hitstop -= dt; dt *= 0.04; }
@@ -221,9 +250,10 @@ export class Match {
     const fighting = this.phase === 'fight' || this.phase === 'end';
     for (const f of this.fighters) {
       if (!fighting) { f.intent = {}; }
-      else if (f.isPlayer) f.intent = playerIntent || {};
+      else if (f.isPlayer) f.intent = (Array.isArray(intents) ? intents[f.index] : f === this.player ? intents : null) || {};
       else if (f.ai) f.intent = f.ai.think(dt);
-      if (this.phase === 'end' && f === this.winner && this.phaseT > 1.2) {
+      const won = f === this.winner || (this.winnerTeam >= 0 && f.team === this.winnerTeam && !f.out);
+      if (this.phase === 'end' && won && this.phaseT > 1.2) {
         f.intent = {};
         if (f.state === 'normal' && f.onGround && !f.action) f.state = 'victory';
         // turn to face the camera for the victory pose
@@ -272,7 +302,7 @@ export class Match {
     this.projectiles = this.projectiles.filter((p) => {
       if (p.dead) return false;
       for (const t of this.fighters) {
-        if (t === p.owner || t.out || t.invuln > 0) continue;
+        if (t === p.owner || t.out || t.invuln > 0 || this.allies(p.owner, t)) continue;
         const c = t.chest();
         if (c.distanceTo(p.pos) < (p.opts.radius || 0.7) + 0.3 * (t.def.scale || 1)) {
           // shield blocks projectiles too
