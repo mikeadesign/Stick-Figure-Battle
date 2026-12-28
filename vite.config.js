@@ -1,5 +1,6 @@
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 export default defineConfig({
   base: './',
-  build: { target: 'es2020', chunkSizeWarningLimit: 2000 }
+  build: { target: 'es2020', chunkSizeWarningLimit: 2000 },
+  test: { include: ['tests/*.test.js'], setupFiles: ['tests/setup.js'] },
 });

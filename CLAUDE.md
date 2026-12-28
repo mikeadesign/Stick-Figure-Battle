@@ -13,9 +13,15 @@ npm install       # install
 npm run dev       # dev server, usually http://localhost:5173
 npm run build     # static build into dist/
 npm run preview   # serve the built dist/ locally
+npm test          # rules, tuned numbers, and simulated matches, no browser needed
+npm run test:browser   # plays the built game in Chrome, run npm run build first
 ```
 
-There is no test or lint script. Adding `?test=1` to the address stops the live loop and
+There is no lint script. The tests are in `tests/`, and both kinds run on every pull request
+and again before the Pages deploy. When a rule or number in docs/design.md changes, change its
+test in the same commit.
+
+Adding `?test=1` to the address stops the live loop and
 exposes `window.__game`, which steps a match frame by frame. The Python Playwright
 scripts in `tools/` use it to save screenshots. They need the dev server running and
 Chrome at `/usr/bin/google-chrome`.
