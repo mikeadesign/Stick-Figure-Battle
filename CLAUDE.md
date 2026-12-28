@@ -37,6 +37,10 @@ Use US English spelling everywhere, including code comments and commit messages.
 Verify changes by actually running the game in a browser and playing a match, not
 only by reading the code. Check that it still runs well on phones.
 
+Every fighter and stage follows the design rules in docs/design.md: one ground power
+and one personal power per fighter, and every stage breaks down in its own way that
+ground powers react to. Check new powers and stages against them before building.
+
 Fighter names are working names. The designer (my son) may replace them, so keep
 names easy to change in one place.
 

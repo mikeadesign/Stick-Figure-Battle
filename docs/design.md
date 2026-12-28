@@ -21,13 +21,31 @@ don't free them. A computer fighter within 7 m drops what it is doing to run ove
 a chained teammate free, and notices sooner on Normal and Hard. It can get chained itself
 if the pull is still on. With one human, every controller drives that fighter.
 
+## Design rules
+
+The core idea is that the ground is part of the fight.
+
+Every fighter has one ground power that changes or shakes the ground, and one personal
+power that is their own trick. Reaper: Ground Smash (ground), Swing Shield (personal).
+Chain Flip: Backflip Quake (ground), Chain Slam (personal). New fighters are designed by
+answering two questions: what does he do to the ground, and what is his special trick?
+
+Every stage has its own way of breaking down so matches end, and ground powers react to
+the stage. The island sinks as the tide rises. The volcano is the next planned stage:
+rising lava, Ground Smash holes that open into lava, and Backflip Quake setting off small
+eruptions.
+
+Check every new power and stage against these rules before building it.
+
 ## Fighters
 
 Reaper is the weakest fighter until he picks up his scythe, and both of his powers are
 locked without it. Chain Flip is built around two powers that hit a big area. Both come
 from my son's character sheets. Blaze (fireball, flame rocket) and Zip (lightning dash,
-thunder clap) were added so a match has four fighters. All names are working names, and
-each one is set in one place, the `name` field in `src/game/characters.js`.
+thunder clap) were added so a match has four fighters. They don't follow the ground power
+rule yet and will be redesigned once my son has weighed in, along with any new fighters
+he has drawn. All names are working names, and each one is set in one place, the `name`
+field in `src/game/characters.js`.
 
 Ground Smash (Reaper): the scythe slams down and the ground opens in a ring around him
 while he stays standing on a rock pillar. The result is random and is rolled when the
