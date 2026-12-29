@@ -67,3 +67,20 @@ test('plays a match to the end, then a rematch', async ({ page }) => {
   expect(await playToEnd()).toBe('end');
   await expect(again).toBeVisible();
 });
+
+// The smallest phones held sideways. Clicking alone would not catch a button
+// below the edge, because Playwright scrolls to it in ways a player can't.
+test('FIGHT can be reached on a 640 by 360 phone', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.goto('/?test=1&q=low&touch');
+  const fight = page.getByRole('button', { name: 'FIGHT!' });
+  await expect(fight).toBeInViewport({ ratio: 1 });
+
+  // team mode adds the player strip, which leaves a little to scroll
+  await page.getByRole('button', { name: 'Teams' }).click();
+  await page.mouse.move(320, 180);
+  await page.mouse.wheel(0, 400);
+  await expect(fight).toBeInViewport({ ratio: 1 });
+  await fight.click();
+  await expect(page.locator('.hud-cards')).toBeVisible();
+});
