@@ -145,7 +145,7 @@ describe('Swing Shield', () => {
     press(f, button);
     let pushed = false;
     run(m, 1.6, () => { pushed ||= f.state === 'hitstun'; });
-    return { damage: reaper.damage, pushed };
+    return { damage: reaper.damage, pushed, end: f.pos.x };
   }
 
   test.each(Object.keys(attacks))('blocks %s from the front only', (name) => {
@@ -156,11 +156,24 @@ describe('Swing Shield', () => {
     expect(attack(attacks[name], { shield: true, side: -1 }).damage).toBeGreaterThan(0);
   });
 
-  // Known bug, issue 21. This test passes while the bug exists and fails once
-  // it is fixed. When that happens, change test.fails to test.
-  test.fails('blocks Lightning Dash from every distance', () => {
-    for (let from = 1.5; from <= 7; from += 0.25) {
-      expect(attack({ who: 'zip', from, button: 'p1' }, { shield: true }).damage, `from ${from} m`).toBe(0);
+  // The dash covers about a meter each frame, so where Zip is at the moment of
+  // the hit depends on how far away he started. The block must not.
+  const dashFrom = [];
+  for (let from = 1.5; from <= 7; from += 0.25) dashFrom.push(from);
+
+  test('blocks Lightning Dash from every distance and pushes Zip back', () => {
+    for (const from of dashFrom) {
+      const { damage, pushed, end } = attack({ who: 'zip', from, button: 'p1' }, { shield: true });
+      expect(damage, `from ${from} m`).toBe(0);
+      expect(pushed, `from ${from} m`).toBe(true);
+      expect(end, `from ${from} m`).toBeGreaterThan(1.5); // still in front of the Reaper
+    }
+  });
+
+  test('never blocks Lightning Dash from behind', () => {
+    for (const from of dashFrom) {
+      const { damage } = attack({ who: 'zip', from, button: 'p1' }, { shield: true, side: -1 });
+      expect(damage, `from ${from} m`).toBeGreaterThan(0);
     }
   });
 

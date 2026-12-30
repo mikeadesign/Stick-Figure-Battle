@@ -94,9 +94,11 @@ export class Match {
     }
     if (target.invuln > 0 || ['respawn', 'holefall', 'flung', 'dying'].includes(target.state)) return 0;
     const sh = target.data.shield;
-    if (!o.noBlock && sh && sh.blocks(attacker.pos)) {
+    // where the attack came from, for moves that can carry the attacker past the target
+    const from = o.from || attacker.pos;
+    if (!o.noBlock && sh && sh.blocks(from)) {
       // tentacles slap the attacker back
-      const away = attacker.pos.clone().sub(target.pos).setY(0).normalize();
+      const away = from.clone().sub(target.pos).setY(0).normalize();
       attacker.vel.addScaledVector(away, 7);
       attacker.vel.y = 3;
       attacker.onGround = false;

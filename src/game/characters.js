@@ -652,7 +652,12 @@ const ZIP = {
               if (perp.length() < 1.1) {
                 hitSet.add(o);
                 const side = perp.lengthSq() > 0.001 ? perp.normalize() : new THREE.Vector3(-dir.z, 0, dir.x);
-                m.hit(ff, o, { dmg: 8, kb: 6.5, up: 0.5, dir: side.add(dir.clone().multiplyScalar(0.6)), color: '#bff4ff' });
+                m.hit(ff, o, { dmg: 8, kb: 6.5, up: 0.5, from: start, dir: side.add(dir.clone().multiplyScalar(0.6)), color: '#bff4ff' });
+                if (ff.state === 'hitstun') {
+                  // blocked: stop in front of the shield, however far this frame carried him
+                  ff.pos.copy(start).addScaledVector(dir, Math.max(0, along - 0.8));
+                  ff.pos.y = m.terrain.heightAt(ff.pos.x, ff.pos.z);
+                }
               }
             }
           },
