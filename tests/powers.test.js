@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { arena, distance, place, press, run, withRandom } from './helpers.js';
-import { SMASH_STRONG_CHANCE, SMASH_WARNING } from '../src/game/characters.js';
+import { FIREBALL, SMASH_STRONG_CHANCE, SMASH_WARNING, THUNDER_CLAP } from '../src/game/characters.js';
 import { AI } from '../src/game/ai.js';
 
 const RIGHT = Math.PI / 2; // facing +X
@@ -131,10 +131,8 @@ describe('Swing Shield', () => {
   // Everything the shield blocks, and how far away it is used from.
   const attacks = {
     punch: { who: 'zip', from: 1.6, button: 'attack' },
-    Fireball: { who: 'blaze', from: 5, button: 'p1' },
-    'Flame Rocket': { who: 'blaze', from: 3, button: 'p2' },
+    'Flame Rocket': { who: 'blaze', from: 5, button: 'p2' },
     'Lightning Dash': { who: 'zip', from: 4, button: 'p1' },
-    'Thunder Clap': { who: 'zip', from: 3, button: 'p2' },
   };
   function attack({ who, from, button }, { shield, side = 1 }) {
     const a = withScythe();
@@ -152,7 +150,7 @@ describe('Swing Shield', () => {
     expect(attack(attacks[name], { shield: false }).damage).toBeGreaterThan(0);
     const front = attack(attacks[name], { shield: true });
     expect(front.damage).toBe(0);
-    expect(front.pushed).toBe(name !== 'Fireball'); // a blocked fireball doesn't push back
+    expect(front.pushed).toBe(name !== 'Flame Rocket'); // a blocked rocket doesn't push back
     expect(attack(attacks[name], { shield: true, side: -1 }).damage).toBeGreaterThan(0);
   });
 
@@ -177,15 +175,25 @@ describe('Swing Shield', () => {
     }
   });
 
-  test('does not block Backflip Quake', () => {
-    const { m, reaper, chain } = withScythe();
+  // Ground powers go through it, also straight from the front.
+  test.each([
+    ['Backflip Quake', 'chain', 'p1', 3, 7],
+    ['Thunder Clap', 'zip', 'p2', 3, 12],
+    ['the Fireball crack', 'blaze', 'p1', 2, 14],
+    ['the Fireball burst', 'blaze', 'p1', -2, 7],
+  ])('does not block %s', (name, who, button, from, damage) => {
+    const a = withScythe();
+    const { m, reaper } = a;
+    if (from < 0) reaper.yaw = reaper.targetYaw = -RIGHT; // Blaze has his back to him, he faces Blaze
     press(reaper, 'p2');
     run(m, 0.6);
-    place(chain, 3, 0, -RIGHT);
-    press(chain, 'p1');
+    place(a[who], from, 0, -RIGHT);
+    if (from < 0) a[who].aimAssist = () => {};
+    press(a[who], button);
     run(m, 1.5, () => reaper.damage > 0);
     expect(reaper.data.shield.up).toBe(true);
-    expect(reaper.damage).toBe(7);
+    expect(reaper.data.shield.blocks(a[who].pos)).toBe(true);
+    expect(reaper.damage).toBe(damage);
   });
 
   test('lasts 3.2 seconds', () => {
@@ -209,6 +217,189 @@ describe('Backflip Quake', () => {
     expect([zip.state, blaze.state]).toEqual(['stunned', 'stunned']);
     expect([reaper.state, chain.state]).toEqual(['normal', 'normal']);
     expect(run(m, 3, () => blaze.state === 'normal')).toBeCloseTo(1.1, 1);
+  });
+});
+
+// Hold a fighter in the air for as long as the test runs.
+const hover = (f, height) => { f.pos.y = f.match.terrain.heightAt(f.pos.x, f.pos.z) + height; f.vel.y = 0; f.onGround = false; };
+
+describe('Thunder Clap', () => {
+  // Zip in the middle claps to the right. Returns what a fighter at x, z takes.
+  function clap(x, z, { height = 0, teams = false } = {}) {
+    const a = arena({ teams, red: ['zip', 'reaper'] });
+    const { m, zip, reaper } = a;
+    place(zip, -6, 0, RIGHT);
+    place(reaper, -6 + x, z);
+    press(zip, 'p2');
+    zip.yaw = zip.targetYaw = RIGHT; // straight ahead, wherever the aim help turned him
+    run(m, 1.5, () => { if (height) hover(reaper, height); });
+    return reaper.damage;
+  }
+
+  test('has the numbers in docs/design.md', () => {
+    expect(THUNDER_CLAP).toMatchObject({ cooldown: 8, length: 14, width: 1.2, windup: 0.4, speed: 28, hit: { dmg: 12 } });
+  });
+
+  test('hits only enemies standing on its line', () => {
+    expect([clap(1.5, 0), clap(7, 0.5), clap(13.5, 0)]).toEqual([12, 12, 12]);
+    expect([clap(7, 0.8), clap(7, -0.8), clap(14.6, 0), clap(-1.5, 0)]).toEqual([0, 0, 0, 0]);
+  });
+
+  test('misses anyone in the air, and a real jump clears it', () => {
+    expect(clap(7, 0, { height: 0.5 })).toBe(0);
+    const { m, zip, reaper } = arena();
+    place(zip, -6, 0, RIGHT);
+    place(reaper, 1, 0);
+    press(zip, 'p2');
+    run(m, 0.4);
+    press(reaper, 'jump');
+    run(m, 1.5);
+    expect(reaper.damage).toBe(0);
+    expect(reaper.onGround).toBe(true);
+  });
+
+  test('never hurts a teammate', () => {
+    expect(clap(3, 0, { teams: true })).toBe(0);
+  });
+
+  test('a hit before the clap lands stops it', () => {
+    const { m, zip, reaper, chain } = arena();
+    place(zip, -6, 0, RIGHT);
+    place(reaper, 1, 0);
+    press(zip, 'p2');
+    run(m, 0.2);
+    m.hit(chain, zip, { dmg: 3, kb: 3 });
+    run(m, 1.5);
+    expect(reaper.damage).toBe(0);
+    expect(m.cracks).toEqual([]);
+  });
+});
+
+describe('Fireball', () => {
+  // Blaze in the middle faces right. Damage from the first hit on a fighter at x, z.
+  function fireball(x, z, { height = 0, teams = false } = {}) {
+    const { m, blaze, reaper } = arena({ teams, red: ['blaze', 'reaper'] });
+    place(blaze, 0, 0, RIGHT);
+    place(reaper, x, z);
+    blaze.aimAssist = () => {};
+    press(blaze, 'p1');
+    run(m, 0.46, () => { if (height) hover(reaper, height); });
+    return reaper.damage;
+  }
+
+  // Someone who stays put on the burning ground, whatever hits them.
+  function burning({ teams = false, height = 0, seconds = 6 } = {}) {
+    const { m, blaze, reaper } = arena({ teams, red: ['blaze', 'reaper'] });
+    place(blaze, 0, 0, RIGHT);
+    press(blaze, 'p1');
+    run(m, 0.5);
+    expect(m.scorches).toHaveLength(1);
+    const ticks = [];
+    let was = 0;
+    run(m, seconds, () => {
+      place(reaper, 2, 0);
+      if (height) hover(reaper, height);
+      if (reaper.damage > was) ticks.push(reaper.damage - was);
+      was = reaper.damage;
+    });
+    return { m, blaze, reaper, ticks };
+  }
+
+  test('has the numbers in docs/design.md', () => {
+    expect(FIREBALL).toMatchObject({
+      cooldown: 8,
+      burst: { radius: 3.4, hit: { dmg: 7 } },
+      crack: { length: 4.5, width: 2.4, windup: 0.4, hit: { dmg: 14 } },
+      scorch: { radius: 3.4, duration: 4, every: 0.5, dmg: 2 },
+    });
+  });
+
+  test('bursts all around him, and the crack in front hits twice as hard', () => {
+    expect([fireball(-3, 0), fireball(0, 3), fireball(0, -3), fireball(2, 1.6)]).toEqual([7, 7, 7, 7]);
+    expect([fireball(1.5, 0), fireball(3, 1), fireball(4.3, 0)]).toEqual([14, 14, 14]);
+    expect([fireball(-3.8, 0), fireball(0, 3.8), fireball(4.9, 0)]).toEqual([0, 0, 0]);
+  });
+
+  test('a jump avoids the crack but not the burst', () => {
+    expect(fireball(2, 0, { height: 0.8 })).toBe(7);
+    expect(fireball(4.2, 0, { height: 0.8 })).toBe(0);
+  });
+
+  test('the ground burns for 4 seconds, 2 percent every half second', () => {
+    const { m, ticks } = burning();
+    expect(ticks).toEqual(Array(8).fill(2));
+    expect(m.scorches).toEqual([]);
+  });
+
+  test('burning ground spares Blaze, teammates, and anyone in the air or off it', () => {
+    const { blaze } = burning();
+    expect(blaze.damage).toBe(0);
+    expect(burning({ height: 0.5 }).ticks).toEqual([]);
+    expect(burning({ teams: true }).ticks).toEqual([]);
+  });
+
+  test('stops hurting someone who walks off it, and does not break chains', () => {
+    const { m, blaze, reaper } = arena();
+    place(blaze, 0, 0, RIGHT);
+    press(blaze, 'p1');
+    run(m, 0.5);
+    place(reaper, 2, 0);
+    reaper.trap(2.6);
+    run(m, 1.1);
+    expect(reaper.damage).toBe(4);
+    expect(reaper.state).toBe('trapped');
+    place(reaper, 4.5, 0);
+    run(m, 4);
+    expect(reaper.damage).toBe(4);
+  });
+
+  test('never hurts a teammate', () => {
+    expect([fireball(1.5, 0, { teams: true }), fireball(-2, 0, { teams: true })]).toEqual([0, 0]);
+  });
+});
+
+test('Flame Rocket flies 17 m and can be thrown every 5 seconds', () => {
+  const { m, blaze, zip } = arena();
+  expect(blaze.def.powers[1].cd).toBe(5);
+  place(blaze, -9, 0, RIGHT);
+  place(zip, 6, 0);
+  press(blaze, 'p2');
+  run(m, 2);
+  expect(zip.damage).toBe(9);
+});
+
+describe('computer fighters and the ground', () => {
+  const alert = (f, m) => { f.ai = new AI(f, m, 'hard'); f.ai.L = { ...f.ai.L, smashNotice: 1 }; f.ai.plan = () => ({ mx: 0, mz: 0 }); };
+
+  test('step out of a Thunder Clap when there is time, and jump it when there is not', () => {
+    for (const [away, jumps] of [[10, false], [2, true]]) {
+      const { m, zip, reaper } = arena();
+      place(zip, -6, 0, RIGHT);
+      place(reaper, -6 + away, 0);
+      alert(reaper, m);
+      if (jumps) reaper.def = { ...reaper.def, speed: 1 }; // too slow to get clear
+      press(zip, 'p2');
+      let jumped = false;
+      run(m, 1.5, () => { jumped ||= !reaper.onGround; });
+      expect(reaper.damage).toBe(0);
+      expect(jumped).toBe(jumps);
+    }
+  });
+
+  test('walk off burning ground and do not walk back in', () => {
+    const { m, blaze, reaper } = arena();
+    place(blaze, 0, 0, RIGHT);
+    press(blaze, 'p1');
+    run(m, 0.5);
+    place(reaper, 2, 0);
+    alert(reaper, m);
+    reaper.ai.plan = () => ({ mx: -1, mz: 0 }); // it wants to go to Blaze
+    run(m, 0.6);
+    const after = reaper.damage;
+    run(m, 3);
+    expect(m.scorches).toHaveLength(1);
+    expect(m.scorches[0].covers(reaper.pos)).toBe(false);
+    expect(reaper.damage).toBe(after);
   });
 });
 

@@ -6,8 +6,8 @@ Four stick figures fight on a tropical island. Hits raise a fighter's damage per
 and higher percent means bigger knockback. Getting knocked into the ocean costs one of
 three hearts, and the fighter drops back in with damage reset to zero. The last fighter
 standing wins. After 100 seconds of fighting the tide rises and the island shrinks, so
-matches end. In 36 free for all test matches with four computer fighters, all ended in about
-0.9 to 3.5 minutes. Computer fighters play on Easy, Normal, or Hard. Keyboard, gamepad,
+matches end. In 72 free for all test matches with four computer fighters, all ended in about
+0.8 to 3.5 minutes. Computer fighters play on Easy, Normal, or Hard. Keyboard, gamepad,
 and touch all work.
 
 Walking never takes a fighter off dry land into the sea. A fighter who ends up in the
@@ -31,8 +31,10 @@ The core idea is that the ground is part of the fight.
 
 Every fighter has one ground power that changes or shakes the ground, and one personal
 power that is their own trick. Reaper: Ground Smash (ground), Swing Shield (personal).
-Chain Flip: Backflip Quake (ground), Chain Slam (personal). New fighters are designed by
-answering two questions: what does he do to the ground, and what is his special trick?
+Chain Flip: Backflip Quake (ground), Chain Slam (personal). Zip: Thunder Clap (ground),
+Lightning Dash (personal). Blaze: Fireball (ground), Flame Rocket (personal). New fighters
+are designed by answering two questions: what does he do to the ground, and what is his
+special trick?
 
 Every stage has its own way of breaking down so matches end, and ground powers react to
 the stage. The island sinks as the tide rises. The volcano is the next planned stage:
@@ -45,10 +47,9 @@ Check every new power and stage against these rules before building it.
 
 Reaper is the weakest fighter until he picks up his scythe, and both of his powers are
 locked without it. Chain Flip is built around two powers that hit a big area. Both come
-from my son's character sheets. Blaze (fireball, flame rocket) and Zip (lightning dash,
-thunder clap) were added so a match has four fighters. They don't follow the ground power
-rule yet and will be redesigned once my son has weighed in, along with any new fighters
-he has drawn. All names are working names, and each one is set in one place, the `name`
+from my son's character sheets. Blaze and Zip were added so a match has four fighters. Zip
+cracks the ground far away in a thin line, and Blaze burns it close by and all around him.
+All names are working names, and each one is set in one place, the `name`
 field in `src/game/characters.js`.
 
 Ground Smash (Reaper): the scythe slams down and the ground opens in a ring around him
@@ -70,10 +71,12 @@ Hard 95 percent, and Hard is the fastest to react. One that notices also waits f
 hole to close before chasing or dashing across it. One that is stuck in place, such as
 Chain Flip holding a thrown chain, still gets caught.
 
-Swing Shield (Reaper): lasts 3.2 seconds, covers the front only, and blocks every hit
-from the front except Backflip Quake. That includes melee, fireballs, Flame Rocket,
-Lightning Dash, and Thunder Clap. A blocked fighter is pushed back, except by a blocked fireball. It looks like a
-wall of tentacles.
+Swing Shield (Reaper): lasts 3.2 seconds and covers the front only. It stops things that
+come at him, not the ground under him. From the front it blocks projectiles and physical
+hits: melee, Flame Rocket, and Lightning Dash. It never blocks a ground power, so Ground
+Smash, Backflip Quake, Thunder Clap, and Fireball all go through, burning ground included.
+A blocked fighter is pushed back, except by a blocked Flame Rocket. It looks like a wall
+of tentacles.
 
 Scythe: first appears about 3.5 seconds into the fight, at least 5 m away from the
 Reaper. It lasts 20 seconds once he picks it up, and is gone when he loses a heart. The
@@ -89,6 +92,35 @@ that pull lasts 2.2 seconds and can trap Chain Flip himself. A hold aims a throw
 chain until it ends. The 2.2 second close pull and the 2.6 second thrown pull are
 different on purpose. Trapped fighters stay stuck for 2.6 seconds and lose no hearts. A
 hit frees them. After escaping, a fighter can't be trapped again for 3 seconds.
+
+Thunder Clap (Zip): he claps, and 0.4 seconds later a thin crack shoots through the ground
+straight ahead, in the direction he faces. It is 14 m long and 1.2 m wide, takes half a
+second to run its full length, and stops at the water. Enemies standing on that line as it
+goes by take 12 percent damage. Fighters in the air are safe, and so is anyone who steps on
+it afterward. A hit before the clap lands stops it. Cooldown 8 seconds.
+
+Lightning Dash (Zip): he zaps up to 7 m forward and shocks anyone in the way for 8 percent.
+Cooldown 3.2 seconds.
+
+Fireball (Blaze): after 0.4 seconds fire bursts out around him. Every enemy within 3.4 m
+takes 7 percent damage, in the air too. At the same moment a short, wide crack opens right
+in front of him, 4.5 m long and 2.4 m wide, and enemies standing on it take 14 percent
+instead of the burst's 7. Fighters in the air are safe from the crack. The burst leaves the
+ground burning in the same 3.4 m circle for 4 seconds. Enemies standing on it take 2
+percent every half second until it fades or they leave. It doesn't knock them around or
+break chains, and fighters in the air don't take it. A hit before the burst stops all of
+it. Cooldown 8 seconds.
+
+Flame Rocket (Blaze): a rocket thrown straight ahead. It flies up to 17 m and does 9
+percent damage. Cooldown 5 seconds.
+
+Neither Thunder Clap nor Fireball hurts teammates, the burning ground included. Their
+numbers are `THUNDER_CLAP` and `FIREBALL` in `src/game/characters.js`.
+
+Computer fighters notice a coming crack as often as a strong Ground Smash: 10 percent of
+the time on Easy, 60 on Normal, and 95 on Hard. One that notices steps out of its path if
+there is time and jumps over it if not. All of them run off burning ground after a moment
+and walk around it instead of through it.
 
 ## Backlog, in order
 

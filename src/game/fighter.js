@@ -243,6 +243,15 @@ export class Fighter {
     return kb;
   }
 
+  // Damage from standing on burning ground. It hurts without knocking anyone
+  // around, so it doesn't stop what they are doing or break chains.
+  burn(attacker, dmg) {
+    this.damage = Math.min(999, this.damage + dmg);
+    this.lastHitBy = attacker;
+    this.match.particles.fire(this.pos.clone().setY(this.pos.y + 0.4), 8, 0.9);
+    this.match.sfx('sizzle', this.pos);
+  }
+
   stun(t) {
     if (this.out || this.invuln > 0 || this.state === 'respawn' || this.state === 'holefall' || this.state === 'flung') return;
     if (this.action) this.endAction();

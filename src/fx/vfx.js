@@ -391,6 +391,137 @@ export class GroundSmash {
   }
 }
 
+// ---------------------------------------------------------------- straight crack
+// Draws a Crack from src/game/ground.js. The dark split wanders like a lightning
+// bolt inside the strip that hurts, and opens as far as the crack has reached.
+export class CrackDecal {
+  constructor(fx, crack) {
+    this.fx = fx; this.crack = crack; this.t = 0; this.shown = 0; this.lastPuff = 0;
+    const { pos, dir, length, half } = crack;
+    const T = fx.terrain, out = half + 0.4; // room for the glow
+    const rows = Math.ceil(length * 4), cols = 8;
+    const verts = [], uvs = [], idx = [];
+    for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) {
+      const along = (i / rows) * length, side = (j / cols * 2 - 1) * out;
+      const x = dir.x * along + dir.z * side, z = dir.z * along - dir.x * side;
+      verts.push(x, Math.max(T.heightAt(pos.x + x, pos.z + z), -0.02) + 0.05, z);
+      uvs.push(along, side);
+      if (i < rows && j < cols) { const a = i * (cols + 1) + j, b = a + cols + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(idx);
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      uniforms: {
+        uReach: { value: 0 }, uLen: { value: length }, uHalf: { value: half }, uFade: { value: 1 }, uTime: { value: 0 },
+        uSeed: { value: Math.random() * 100 }, uSplit: { value: crack.spec.split }, uGlow: { value: new THREE.Color(crack.spec.colors[0]) }, uGlow2: { value: new THREE.Color(crack.spec.colors[1]) },
+      },
+      vertexShader: 'varying vec2 vP; void main(){ vP = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `
+        uniform float uReach, uLen, uHalf, uFade, uTime, uSeed, uSplit; uniform vec3 uGlow, uGlow2; varying vec2 vP;
+        float hash(float n){ return fract(sin(n * 91.7 + uSeed) * 4375.5); }
+        // straight pieces between random points, for sharp corners
+        float zig(float x){ float i = floor(x); return mix(hash(i), hash(i + 1.0), fract(x)) * 2.0 - 1.0; }
+        void main(){
+          float s = vP.x, taper = 1.0 - smoothstep(uLen * 0.55, uLen, s);
+          float open = smoothstep(uReach, uReach - 0.5, s) * smoothstep(-0.05, 0.25, s);
+          float wide = uHalf * uSplit * (1.0 + 0.4 * zig(s * 3.1 + 40.0)) * (0.3 + 0.7 * taper);
+          float bend = (zig(s * 1.1) * 0.7 + zig(s * 3.7 + 9.0) * 0.2) * uHalf * (1.0 - uSplit);
+          bend *= smoothstep(0.0, 1.0, s);
+          float d = abs(vP.y - bend);
+          // thin side cracks that leave the main one and run to the edge
+          float part = fract(s * 0.55), way = hash(floor(s * 0.55) + 70.0) < 0.5 ? -1.0 : 1.0;
+          float fork = abs((vP.y - bend) * way - part * uHalf * 1.1 - 0.08 * zig(s * 6.0));
+          float forks = smoothstep(0.09, 0.03, fork) * smoothstep(1.0, 0.6, part) * step(abs(vP.y), uHalf);
+          float split = max(smoothstep(wide, wide * 0.75, d), forks);
+          float core = smoothstep(wide * 0.62, 0.0, d) * (0.75 + 0.25 * sin(uTime * 16.0 - s * 3.0));
+          float glow = smoothstep(uHalf + 0.35, uHalf * 0.4, abs(vP.y)) * 0.4;
+          vec3 col = mix(vec3(0.07, 0.05, 0.05), mix(uGlow2, uGlow, core) * 1.7, core);
+          float a = max(split * 0.95, glow);
+          col = mix(uGlow2, col, split);
+          a *= open * uFade;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(col, a);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh = new THREE.Mesh(geo, this.mat);
+    this.mesh.position.set(pos.x, 0, pos.z);
+    this.mesh.renderOrder = 3;
+    fx.scene.add(this.mesh);
+  }
+  update(dt) {
+    this.t += dt;
+    const { pos, dir, half, length, reach } = this.crack;
+    // one that opens all at once still tears open over a few frames
+    this.shown = Math.min(reach, this.shown + dt * 40);
+    const u = this.mat.uniforms;
+    u.uTime.value = this.t;
+    u.uReach.value = this.shown + (this.shown >= length ? 0.5 : 0);
+    // rocks jump out of the ground at the tip
+    for (; this.lastPuff < this.shown; this.lastPuff += 0.5) {
+      const p = pos.clone().addScaledVector(dir, this.lastPuff);
+      p.y = this.fx.terrain.heightAt(p.x, p.z) + 0.1;
+      for (const s of [-1, 1]) {
+        const out = new THREE.Vector3(dir.z * s, 0, -dir.x * s).multiplyScalar(1 + Math.random() * 1.5 * half).setY(2.5 + Math.random() * 3);
+        this.fx.particles.emit({ pos: p, vel: out, life: 0.7, size: 0.22, sizeEnd: 0.12, color: '#5b4632', alpha: 1, alphaEnd: 1, gravity: 16, kind: 2 });
+      }
+      this.fx.particles.emit({ pos: p, vel: new THREE.Vector3(0, 1.6, 0), life: 0.35, size: 0.9, sizeEnd: 0.1, color: this.crack.spec.colors[0], alpha: 0.8, alphaEnd: 0, kind: 0, additive: true });
+    }
+    u.uFade.value = Math.min(1, Math.max(0, (1.6 - this.t) / 0.6));
+    return this.t < 1.6;
+  }
+}
+
+// ---------------------------------------------------------------- burning ground
+export class ScorchMark {
+  constructor(fx, pos, r, duration) {
+    this.fx = fx; this.pos = pos.clone(); this.r = r; this.dur = duration; this.t = 0; this.flames = 0;
+    const geo = decalGeometry(fx.terrain, pos.x, pos.z, r * 2.2, 32, 0.035);
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uA: { value: 1 }, uR: { value: r }, uT: { value: 0 } },
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `${COMMON_NOISE}
+        uniform float uA, uR, uT; varying vec2 vP;
+        void main(){
+          float d = length(vP) / uR;
+          float edge = smoothstep(1.0, 0.9, d + (vnoise(vP * 2.5) - 0.5) * 0.12);
+          // glowing veins between patches of burned ground
+          float vein = 1.0 - abs(vnoise(vP * 2.2 + vec2(0.0, uT * 0.15)) * 2.0 - 1.0);
+          float hot = smoothstep(0.78, 1.0, vein) * (0.7 + 0.3 * sin(uT * 7.0 + vP.x * 2.0));
+          hot = max(hot, smoothstep(0.1, 0.0, abs(d - 0.93)) * 0.8);
+          vec3 col = mix(vec3(0.09, 0.05, 0.04), mix(vec3(1.0, 0.2, 0.0), vec3(1.0, 0.65, 0.15), hot), hot);
+          float a = edge * (0.62 + 0.38 * hot) * uA;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(col, a);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh = new THREE.Mesh(geo, this.mat);
+    this.mesh.position.set(pos.x, 0, pos.z);
+    this.mesh.renderOrder = 2;
+    fx.scene.add(this.mesh);
+  }
+  update(dt) {
+    this.t += dt;
+    this.mat.uniforms.uT.value = this.t;
+    this.mat.uniforms.uA.value = Math.min(1, Math.max(0, (this.dur + 0.15 - this.t) / 0.5));
+    // small flames all over it while it still burns
+    this.flames += dt * 22;
+    for (; this.flames > 1; this.flames--) {
+      if (this.t > this.dur - 0.3) continue;
+      const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * this.r * 0.95;
+      const p = new THREE.Vector3(this.pos.x + Math.cos(a) * d, 0, this.pos.z + Math.sin(a) * d);
+      this.fx.particles.fire(p.setY(this.fx.terrain.heightAt(p.x, p.z) + 0.15), 1, 0.8);
+    }
+    return this.t < this.dur + 0.15;
+  }
+}
+
 // ---------------------------------------------------------------- vortex (chain slam)
 export class Vortex {
   constructor(fx, pos, { radius = 3.2, duration = 2.4 } = {}) {
@@ -776,11 +907,23 @@ export function makeScythe() {
   return g;
 }
 
-// ---------------------------------------------------------------- fireball
-export class Fireball {
-  constructor(fx, pos, vel, owner, { range = 15, onHit } = {}) {
-    this.fx = fx; this.pos = pos.clone(); this.vel = vel.clone(); this.owner = owner; this.range = range; this.travel = 0; this.onHit = onHit;
-    this.core = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), new THREE.MeshBasicMaterial({ color: '#ffc04a', toneMapped: false }));
+// ---------------------------------------------------------------- flame rocket
+export class FlameRocket {
+  constructor(fx, pos, vel, owner, { range = 15 } = {}) {
+    this.fx = fx; this.pos = pos.clone(); this.vel = vel.clone(); this.owner = owner; this.range = range; this.travel = 0;
+    this.core = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.5, 12), new THREE.MeshBasicMaterial({ color: '#fff3dc' }));
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.32, 12), new THREE.MeshBasicMaterial({ color: '#ff4a1c' }));
+    nose.position.y = 0.4;
+    this.core.add(body, nose);
+    for (let i = 0; i < 3; i++) {
+      const fin = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.22, 0.2), new THREE.MeshBasicMaterial({ color: '#17171c' }));
+      const a = (i / 3) * Math.PI * 2;
+      fin.position.set(Math.sin(a) * 0.18, -0.2, Math.cos(a) * 0.18);
+      fin.rotation.y = a;
+      this.core.add(fin);
+    }
+    this.core.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vel.clone().normalize());
     this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: getGlowTex(), color: '#ff7a1a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     this.glow.scale.setScalar(1.6);
     this.light = new THREE.PointLight('#ff8a30', 6, 6, 2);
@@ -794,9 +937,11 @@ export class Fireball {
     this.travel += step.length();
     const g = this.fx.terrain.heightAt(this.pos.x, this.pos.z);
     if (this.pos.y < g + 0.6) this.pos.y = g + 0.6;
-    this.core.position.copy(this.pos); this.glow.position.copy(this.pos); this.light.position.copy(this.pos);
+    this.core.position.copy(this.pos); this.light.position.copy(this.pos);
+    const tail = this.pos.clone().addScaledVector(this.vel, -0.35 / this.vel.length());
+    this.glow.position.copy(tail);
     this.glow.material.rotation += dt * 6;
-    this.fx.particles.fire(this.pos, 3, 1);
+    this.fx.particles.fire(tail, 3, 1);
     if (Math.random() < 0.3) this.fx.particles.smoke(this.pos.clone(), '#3a3030', 1, 0.45);
     if (this.travel > this.range) { this.explode(); return false; }
     return true;

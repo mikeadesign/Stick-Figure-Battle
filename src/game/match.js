@@ -26,6 +26,8 @@ export class Match {
     this.fx = new FX(this.scene, this.terrain, this.particles, this.camera);
     this.fighters = [];
     this.projectiles = [];
+    this.cracks = [];
+    this.scorches = [];
     this.time = 0;
     this.dt = 0;
     this.hitstop = 0;
@@ -274,6 +276,8 @@ export class Match {
 
     this.resolveHitboxes();
     this.resolveProjectiles();
+    this.cracks = this.cracks.filter((c) => c.update(this, dt));
+    this.scorches = this.scorches.filter((s) => s.update(this, dt));
     this.separate();
     if (fighting) this.updateScythe(dt);
 
