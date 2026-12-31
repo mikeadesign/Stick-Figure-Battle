@@ -16,7 +16,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe0f0; fon
 
 /* ---------- title / select ---------- */
 .screen { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; }
-.menu { justify-content: center; gap: 1.4vh; padding: 2vh 2vw; background: radial-gradient(ellipse at 50% 45%, rgba(10, 30, 50, 0) 30%, rgba(10, 30, 50, .45) 100%); pointer-events: auto; }
+/* Scrolls when a small window can't fit it all, so FIGHT can always be reached. */
+.menu { justify-content: safe center; overflow: hidden auto; gap: 1.4vh; padding: 2vh 2vw; background: radial-gradient(ellipse at 50% 45%, rgba(10, 30, 50, 0) 30%, rgba(10, 30, 50, .45) 100%); pointer-events: auto; }
 .logo { text-align: center; font-family: 'Bangers', cursive; line-height: .9; transform: rotate(-2deg); margin-bottom: 1vh; }
 .logo-top { font-size: clamp(26px, 4.2vw, 58px); color: #fff; letter-spacing: .06em; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink); }
 .logo-main { font-size: clamp(48px, 9vw, 132px); color: #ffd21f; letter-spacing: .03em; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 6px 7px 0 var(--ink); }
@@ -168,6 +169,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe0f0; fon
   .logo-top { font-size: 20px; text-shadow: 2px 2px 0 var(--ink); }
   .logo-main { font-size: 46px; text-shadow: 4px 4px 0 var(--ink); }
   .pick-label { font-size: 16px; }
+  /* one row: a second row of cards pushes FIGHT off a phone held sideways */
+  .cards { flex-wrap: nowrap; max-width: 100%; }
+  .card { min-width: 0; }
   .portrait { height: 70px; }
   .card { padding: 6px 8px 8px; }
   .card-name { font-size: 22px; margin-top: 2px; }
