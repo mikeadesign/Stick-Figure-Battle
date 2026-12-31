@@ -84,3 +84,30 @@ test('FIGHT can be reached on a 640 by 360 phone', async ({ page }) => {
   await fight.click();
   await expect(page.locator('.hud-cards')).toBeVisible();
 });
+
+test('Bomby can be picked in Free for all and in Teams', async ({ page }) => {
+  await page.goto('/?test=1&q=low');
+  await expect(page.locator('.card')).toHaveCount(5);
+  for (const mode of ['Free for all', 'Teams']) {
+    if (mode === 'Teams') await page.goto('/?test=1&q=low');
+    await page.locator('.card', { hasText: 'Bomby' }).click();
+    await page.getByRole('button', { name: mode }).click();
+    await page.getByRole('button', { name: 'FIGHT!' }).click();
+    await expect(page.locator('.hud-cards')).toBeVisible();
+    const match = await page.evaluate(() => {
+      const { match: m, step, stage } = window.__game;
+      const used = new Set();
+      m.fighters.forEach((f) => { if (f !== m.player) f.ai = null; });
+      // press both powers and watch his bombs through to the hole
+      for (let i = 0; i < 60 * 14; i++) {
+        step(1, 1 / 60, () => ({ p1: i % 240 === 0, p2: i % 240 === 120 }));
+        if (m.bombs.length) used.add('skipping bomb');
+        if (m.holes.length) used.add('hole');
+        if (m.projectiles.length) used.add('chasing bomb');
+        if (i % 60 === 0) stage.render();
+      }
+      return { player: m.player.def.id, fighters: new Set(m.fighters.map((f) => f.def.id)).size, teams: !!m.teams, used: [...used].sort() };
+    });
+    expect(match).toEqual({ player: 'bomby', fighters: 4, teams: mode === 'Teams', used: ['chasing bomb', 'hole', 'skipping bomb'] });
+  }
+});

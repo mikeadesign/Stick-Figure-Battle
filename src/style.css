@@ -22,8 +22,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe0f0; fon
 .logo-top { font-size: clamp(26px, 4.2vw, 58px); color: #fff; letter-spacing: .06em; -webkit-text-stroke: 2px var(--ink); paint-order: stroke fill; text-shadow: 4px 4px 0 var(--ink); }
 .logo-main { font-size: clamp(48px, 9vw, 132px); color: #ffd21f; letter-spacing: .03em; -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 6px 7px 0 var(--ink); }
 .pick-label { font-family: 'Bangers'; font-size: clamp(18px, 2.2vw, 30px); color: #fff; letter-spacing: .08em; text-shadow: 2px 2px 0 var(--ink); }
-.cards { display: flex; gap: clamp(8px, 1.4vw, 22px); justify-content: center; flex-wrap: wrap; }
-.card { width: clamp(150px, 19vw, 250px); background: var(--paper); border: 3.5px solid var(--ink); border-radius: 16px; padding: 10px 12px 12px; text-align: left; box-shadow: var(--shadow); transition: transform .15s ease, box-shadow .15s ease; position: relative; }
+.cards { display: flex; gap: clamp(6px, 1.2vw, 20px); justify-content: center; flex-wrap: wrap; }
+.card { width: clamp(150px, 17vw, 240px); background: var(--paper); border: 3.5px solid var(--ink); border-radius: 16px; padding: 10px 12px 12px; text-align: left; box-shadow: var(--shadow); transition: transform .15s ease, box-shadow .15s ease; position: relative; }
 .card:nth-child(odd) { transform: rotate(-1deg); }
 .card:nth-child(even) { transform: rotate(1deg); }
 .card:hover { transform: translateY(-4px) rotate(0); }
@@ -200,6 +200,15 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe0f0; fon
   .btns { bottom: 56px; transform: scale(.82); transform-origin: right bottom; }
 }
 
+/* the smallest phones held sideways: power names stay on one line beside five cards */
+@media (max-height: 400px) and (max-width: 740px) {
+  .cards { gap: 8px; }
+  .card { padding: 5px 6px 6px; }
+  .portrait { height: 58px; }
+  .pw { font-size: 10px; gap: 4px; }
+  .pw-ico { width: 17px; height: 17px; }
+}
+
 .confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
 .confetti i { position: absolute; top: -20px; width: 10px; height: 16px; border: 2px solid var(--ink); border-radius: 2px; animation: fall linear forwards; }
 @keyframes fall { to { transform: translate(var(--x), 110vh) rotate(var(--r)); } }
@@ -215,6 +224,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #bfe0f0; fon
   .card, .card:nth-child(odd), .card:nth-child(even) { width: auto; transform: none; padding: 8px 9px 10px; border-radius: 13px; }
   .card:hover { transform: none; }
   .card.sel { transform: none; box-shadow: 0 5px 0 var(--ink), 0 0 0 4px var(--c); }
+  /* an odd one out sits in the middle of the last row */
+  .card:last-child:nth-child(odd) { grid-column: 1 / -1; width: calc(50% - 5px); justify-self: center; }
   .portrait { height: 96px; }
   .card-name { font-size: 24px; margin-top: 4px; }
   .card-title { font-size: 12px; line-height: 1.2; }

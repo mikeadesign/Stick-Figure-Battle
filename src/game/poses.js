@@ -50,6 +50,10 @@ export function stance(t, style = 'fists') {
     // chest out, fists low and wide, shoulders rolling
     Object.assign(base, { lean: -0.04, twist: Math.sin(t * 2.6) * 0.12, lsF: 0.5, lsO: 0.55, le: 1.7, rsF: 0.5, rsO: 0.55, re: 1.7, headPitch: -0.15, lhO: 0.2, rhO: 0.2 });
   }
+  if (style === 'bomby') {
+    // long arms held out wide and curling up, like in the drawing
+    Object.assign(base, { lean: 0.02, twist: 0.05, lsF: 0.15, lsO: 1.05 + b * 0.05, le: 1.25, rsF: 0.15, rsO: 1.05 - b * 0.05, re: 1.25, lhO: 0.16, rhO: 0.16, headPitch: -0.05, headRoll: b * 0.04 });
+  }
   if (style === 'scythe') {
     Object.assign(base, { twist: 0.45, lsF: 0.9, lsO: -0.1, le: 1.2, rsF: 0.7, rsO: 0.0, re: 1.0, lean: 0.14 });
   }
