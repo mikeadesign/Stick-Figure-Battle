@@ -134,7 +134,7 @@ picks visibly change play, and team mode handles it sensibly.
 2. Make the drawings the art style. A pencil line look on fighters, paper texture in
 menus and HUD, and the original sketch on each fighter's select card. Prototype on one
 fighter first. Stretch goal: turn a photographed sketch into a skin or weapon. The
-original sketches need to be supplied as image files. Done when the game reads as hand
+original sketches need to be supplied as image files. The Reaper's original sketch is saved at art/sketches/reaper.jpg, so he is the natural first fighter to prototype on. Done when the game reads as hand
 drawn at a glance and still performs well on phones.
 
 Not planned for now: online play, coin or upgrade grinds, and more fighters before the
