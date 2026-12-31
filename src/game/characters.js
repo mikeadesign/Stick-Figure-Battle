@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { GroundSmash, TentacleShield, Vortex, ChainLine, ChainWrap, ShockRing, Fireball, Lightning, makeScythe, getGlowTex, decalGeometry } from '../fx/vfx.js';
+import { GroundSmash, TentacleShield, Vortex, ChainLine, ChainWrap, ShockRing, FlameRocket, Lightning, makeScythe, getGlowTex } from '../fx/vfx.js';
 import { Burst } from '../fx/vfx.js';
 import { ACTIONS } from './poses.js';
+import { Crack, Scorch } from './ground.js';
 import { freeObject, shared } from '../util/free.js';
 void getGlowTex;
 
@@ -16,9 +17,29 @@ export const SMASH_HOLE_RADIUS = 3.9;
 // True from the start of a strong smash until its swing ends or is interrupted.
 export const strongSmashWarning = (f) => !!f.action && f.action.strongSmash === true;
 
-// The drawn pose lands its swing at 0.5 seconds. Stretch the windup to fit the
-// warning, and leave the recovery after it at its normal speed.
-const smashKeys = () => ACTIONS.groundSmash.map(([t, pose]) => [t < 0.5 ? t * (SMASH_WARNING / 0.5) : t + SMASH_WARNING - 0.5, pose]);
+// Stretch the windup of a drawn pose, which lands at `drawn` seconds, so it lands
+// at `windup` instead. The recovery after it keeps its normal speed.
+const windupKeys = (name, drawn, windup) => ACTIONS[name].map(([t, pose]) => [t < drawn ? t * (windup / drawn) : t + windup - drawn, pose]);
+
+// ============================================================ Thunder Clap tuning
+// Distances in meters, times in seconds, damage in percent.
+export const THUNDER_CLAP = {
+  cooldown: 8, length: 14, width: 1.2, windup: 0.4, speed: 28,
+  hit: { dmg: 12, kb: 7.5, up: 0.45, color: '#bff4ff' },
+  colors: ['#8feaff', '#2f7bff'], split: 0.3,
+};
+
+// ============================================================ Fireball tuning
+export const FIREBALL = {
+  cooldown: 8,
+  burst: { radius: 3.4, hit: { dmg: 7, kb: 6, up: 0.6, color: '#ffb347' } },
+  crack: {
+    length: 4.5, width: 2.4, windup: 0.4,
+    hit: { dmg: 14, kb: 9.5, up: 0.7, color: '#ff8a30' },
+    colors: ['#fff2a8', '#ff4a00'], split: 0.6,
+  },
+  scorch: { radius: 3.4, duration: 4, every: 0.5, dmg: 2 },
+};
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
@@ -175,7 +196,7 @@ const REAPER = {
           ? [0, 1, 2].map((i) => [SMASH_WARNING * i / 3, () => m.sfx('smashWarn', f.pos, 1 + i * 0.2)])
           : [[SMASH_WARNING * 0.6, () => m.sfx('whoosh', f.pos, 0.5)]];
         const action = f.startAction('groundSmash', {
-          keys: smashKeys(),
+          keys: windupKeys('groundSmash', 0.5, SMASH_WARNING),
           events: [
             ...sounds,
             [SMASH_WARNING, () => {
@@ -496,66 +517,60 @@ const BLAZE = {
   id: 'blaze', name: 'Blaze', title: 'Hot headed and proud of it',
   color: '#ff5a2c', scarfColor2: '#ffc23d', speed: 7.2, weight: 1.0, jump: 10.6, dmg: 4.4, scale: 1.0,
   attackStyle: 'fists', idle: 'blaze', flipDir: 1,
-  blurb: 'Throws fireballs from far away and rockets into the air for a fiery landing.',
+  blurb: 'Sets the ground on fire up close and throws flame rockets from far away.',
   powers: [
     {
-      name: 'Fireball', key: 'fire', cd: 2.8,
-      desc: 'Throw a fireball straight ahead.',
+      name: 'Fireball', key: 'fire', cd: FIREBALL.cooldown,
+      desc: 'Fire bursts out all around him and cracks the ground in front. The ground keeps burning for a while.',
       use(f, m) {
+        if (!f.onGround) return;
         f.cooldowns[0] = this.cd;
+        const { burst, crack, scorch } = FIREBALL;
+        f.aimAssist(crack.length, 1.2);
+        f.vel.x = 0; f.vel.z = 0;
+        m.sfx('charge', f.pos, 0.6);
+        const action = f.startAction('slamDown', {
+          keys: windupKeys('slamDown', 0.16, crack.windup),
+          onUpdate: (ff, dt, t) => { if (t < crack.windup) m.particles.fire(ff.jointWorld('rHand'), 1, 0.9); },
+        });
+        m.cracks.push(new Crack(f, action, crack, (c) => {
+          m.shake(0.6, 0.4);
+          m.sfx('fireball', f.pos);
+          m.sfx('crack', f.pos);
+          m.fx.add(new ShockRing(m.fx, f.pos, { radius: burst.radius, color: '#ffb347', duration: 0.35, width: 0.6, dust: false }));
+          for (let i = 0; i < 28; i++) {
+            const a = (i / 28) * Math.PI * 2, r = burst.radius * (0.35 + Math.random() * 0.6);
+            const p = v3(f.pos.x + Math.cos(a) * r, 0, f.pos.z + Math.sin(a) * r);
+            m.particles.fire(p.setY(m.terrain.heightAt(p.x, p.z) + 0.3), 2, 1.7);
+          }
+          m.particles.smoke(f.pos, '#4a4040', 6, 1.3);
+          m.scorches.push(new Scorch(m, f, scorch));
+          // the burst catches everyone the crack didn't, in the air too
+          for (const o of m.fighters) {
+            if (o === f || o.out || c.struck.has(o) || m.allies(f, o)) continue;
+            if (o.pos.distanceTo(f.pos) < burst.radius) m.hit(f, o, { ...burst.hit, dir: o.pos.clone().sub(f.pos), noBlock: true });
+          }
+        }));
+      },
+    },
+    {
+      name: 'Flame Rocket', key: 'rocket', cd: 5,
+      desc: 'Throw a flaming rocket straight ahead.',
+      use(f, m) {
+        f.cooldowns[1] = this.cd;
         const tgt = nearestEnemy(f, 16, 0.6);
         if (tgt) f.yaw = f.targetYaw = Math.atan2(tgt.pos.x - f.pos.x, tgt.pos.z - f.pos.z);
         f.startAction('throwR', {
           events: [[0.22, () => {
             const p = f.jointWorld('rHand');
             const dir = f.forward().multiplyScalar(17);
-            m.addProjectile(new Fireball(m.fx, p, dir, f, { range: 17 }), { dmg: 9, kb: 7.5, up: 0.4, radius: 0.75 });
-            m.sfx('fireball', p);
+            m.addProjectile(new FlameRocket(m.fx, p, dir, f, { range: 17 }), { dmg: 9, kb: 7.5, up: 0.4, radius: 0.75 });
+            m.sfx('rocket', p);
           }]],
         });
       },
     },
-    {
-      name: 'Flame Rocket', key: 'rocket', cd: 8,
-      desc: 'Blast up into the sky and crash down in a burst of flames.',
-      use(f, m) {
-        if (!f.onGround) return;
-        f.cooldowns[1] = this.cd;
-        const tgt = nearestEnemy(f, 10, Math.PI);
-        let dest = tgt ? tgt.pos.clone() : f.pos.clone().addScaledVector(f.forward(), 6);
-        if (!m.terrain.isLand(dest.x, dest.z, 0.4)) dest = f.pos.clone().addScaledVector(f.forward(), 3);
-        if (tgt) f.yaw = f.targetYaw = Math.atan2(dest.x - f.pos.x, dest.z - f.pos.z);
-        const T = 1.0;
-        f.vel.set((dest.x - f.pos.x) / T, 15, (dest.z - f.pos.z) / T);
-        f.vel.y = (0.5 * 28 * 1.1 * T * T) / T;
-        f.onGround = false;
-        f.data.rocket = true;
-        m.sfx('rocket', f.pos);
-        m.particles.fire(f.pos, 20, 1.6);
-        m.particles.smoke(f.pos, '#5a5050', 6, 1.2);
-        f.startAction('rocket', {
-          len: 2.5, cancelOnLand: true, airOk: true,
-          onUpdate: (ff) => { m.particles.fire(ff.pos.clone().setY(ff.pos.y + 0.3), 3, 1.2); },
-        });
-      },
-    },
   ],
-  onLand(f) {
-    if (!f.data.rocket) return;
-    f.data.rocket = false;
-    const m = f.match;
-    m.shake(0.6, 0.4);
-    m.sfx('boom', f.pos);
-    m.fx.add(new ShockRing(m.fx, f.pos, { radius: 3.8, color: '#ffb347', duration: 0.45, width: 0.6 }));
-    m.fx.add(new Scorch(m.fx, f.pos, 3));
-    m.particles.fire(f.pos.clone().setY(f.pos.y + 0.3), 40, 2.2);
-    m.particles.smoke(f.pos, '#4a4040', 8, 1.4);
-    for (const o of m.fighters) {
-      if (o === f || o.out || m.allies(f, o)) continue;
-      const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
-      if (d < 3.4 && o.pos.y < f.pos.y + 1.5) m.hit(f, o, { dmg: 12, kb: 9.5, up: 0.7, dir: o.pos.clone().sub(f.pos) });
-    }
-  },
   tick(f, dt) {
     const fl = f.rig.userFlame;
     if (fl) {
@@ -568,26 +583,6 @@ const BLAZE = {
   },
   accessory: flameHair,
 };
-
-class Scorch {
-  constructor(fx, pos, r) {
-    this.fx = fx; this.t = 0;
-    const geo = decalGeometry(fx.terrain, pos.x, pos.z, r * 2.4, 24, 0.03);
-    this.mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uA: { value: 0.75 }, uR: { value: r } },
-      vertexShader: `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-      fragmentShader: `uniform float uA, uR; varying vec2 vP; void main(){ float d = length(vP)/uR; float a = smoothstep(1.0, 0.3, d) * uA; float ang = atan(vP.y, vP.x); a *= 0.75 + 0.25 * sin(ang * 9.0 + d * 6.0); gl_FragColor = vec4(0.1,0.07,0.05, a); }` });
-    this.mesh = new THREE.Mesh(geo, this.mat);
-    this.mesh.position.set(pos.x, 0, pos.z);
-    this.mesh.renderOrder = 2;
-    fx.scene.add(this.mesh);
-  }
-  update(dt) {
-    this.t += dt;
-    if (this.t > 3) this.mat.uniforms.uA.value = Math.max(0, 0.75 * (1 - (this.t - 3) / 2));
-    if (this.t > 5) { this.fx.scene.remove(this.mesh); return false; }
-    return true;
-  }
-}
 
 // ============================================================ ZIP
 function boltBand(rig) {
@@ -611,7 +606,7 @@ const ZIP = {
   id: 'zip', name: 'Zip', title: 'Fastest stick on the island',
   color: '#ffd21f', scarfColor2: '#16c7c7', speed: 8.6, weight: 0.88, jump: 11.2, dmg: 3.8, scale: 0.98,
   attackStyle: 'fists', idle: 'zip', flipDir: 1,
-  blurb: 'Zips through enemies with a lightning dash and claps thunder to make everyone dizzy.',
+  blurb: 'Zips through enemies with a lightning dash and claps so hard that the ground splits open.',
   powers: [
     {
       name: 'Lightning Dash', key: 'dash', cd: 3.2,
@@ -665,33 +660,30 @@ const ZIP = {
       },
     },
     {
-      name: 'Thunder Clap', key: 'clap', cd: 9,
-      desc: 'Clap so hard that lightning strikes everyone close by and makes them dizzy.',
+      name: 'Thunder Clap', key: 'clap', cd: THUNDER_CLAP.cooldown,
+      desc: 'Clap so hard that a long crack shoots through the ground ahead. Jump over it!',
       use(f, m) {
+        if (!f.onGround) return;
         f.cooldowns[1] = this.cd;
+        const { length, windup } = THUNDER_CLAP;
+        const tgt = nearestEnemy(f, length, 0.6);
+        if (tgt) f.yaw = f.targetYaw = Math.atan2(tgt.pos.x - f.pos.x, tgt.pos.z - f.pos.z);
+        f.vel.x = 0; f.vel.z = 0;
         m.sfx('charge', f.pos, 1.4);
-        f.startAction('clap', {
-          events: [[0.28, () => {
-            m.shake(0.5, 0.35);
-            m.sfx('thunder', f.pos);
-            m.fx.add(new ShockRing(m.fx, f.pos, { radius: 5.2, color: '#9ff3ff', duration: 0.4, width: 0.5, dust: false }));
-            const hand = f.jointWorld('rHand');
-            m.particles.hitSpark(hand, '#e6ffff', 20, 1.5);
-            m.fx.add(new Burst(m.fx, hand, { color: '#bff4ff', size: 1.6 }));
-            m.flash('#cffaff', 0.35);
-            for (const o of m.fighters) {
-              if (o === f || o.out || m.allies(f, o)) continue;
-              const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
-              if (d < 5.2) {
-                const sky = o.pos.clone().add(v3((Math.random() - 0.5) * 2, 9, (Math.random() - 0.5) * 2));
-                m.fx.add(new Lightning(m.fx, sky, o.chest(), { width: 0.3, dur: 0.24, jag: 1.1, segs: 20 }));
-                const k = m.hit(f, o, { dmg: 9, kb: 4.5, up: 0.5, dir: o.pos.clone().sub(f.pos), color: '#bff4ff' });
-                if (k) setTimeout(() => {}, 0);
-                if (k) o.stun(1.3);
-              }
-            }
-          }]],
+        const action = f.startAction('clap', {
+          keys: windupKeys('clap', 0.28, windup),
+          onUpdate: (ff, dt, t) => { if (t < windup) m.particles.hitSpark(ff.jointWorld('rHand'), '#bff4ff', 1, 0.3); },
         });
+        m.cracks.push(new Crack(f, action, THUNDER_CLAP, () => {
+          m.shake(0.5, 0.35);
+          m.sfx('thunder', f.pos);
+          m.sfx('crack', f.pos);
+          const hand = f.jointWorld('rHand');
+          m.particles.hitSpark(hand, '#e6ffff', 20, 1.5);
+          m.fx.add(new Burst(m.fx, hand, { color: '#bff4ff', size: 1.6 }));
+          m.fx.add(new Lightning(m.fx, hand, f.pos.clone().addScaledVector(f.forward(), 1), { width: 0.3, dur: 0.24, jag: 0.4 }));
+          m.flash('#cffaff', 0.35);
+        }));
       },
     },
   ],

@@ -198,10 +198,6 @@ export const ACTIONS = {
     [0, { lean: 0.95, lsF: -1.0, lsO: 0.3, rsF: -1.0, rsO: 0.3, le: 0.2, re: 0.2, lhF: -0.5, lk: 0.8, rhF: 0.4, rk: 1.2, headPitch: -0.5 }],
     [0.3, { lean: 0.95, lsF: -1.0, lsO: 0.3, rsF: -1.0, rsO: 0.3, le: 0.2, re: 0.2, lhF: -0.5, lk: 0.8, rhF: 0.4, rk: 1.2, headPitch: -0.5 }],
   ],
-  rocket: [
-    [0, { hipY: -0.3, lean: 0.4, lk: 1.4, rk: 1.4, lhF: 0.9, rhF: 0.9, lsF: -0.6, rsF: -0.6, lsO: 0.4, rsO: 0.4 }],
-    [0.2, { hipY: 0, lean: -0.1, lk: 0.1, rk: 0.1, lhF: 0, rhF: 0, lsF: 3.0, rsF: 3.0, lsO: 0.2, rsO: 0.2, le: 0.1, re: 0.1, headPitch: -0.4 }],
-  ],
   pickup: [
     [0, { lean: 0.2 }],
     [0.2, { lean: 1.1, hipY: -0.35, lk: 1.4, rk: 1.2, lhF: 1.0, rhF: 0.5, rsF: 1.2, re: 0.2, lsF: 0.4 }],
