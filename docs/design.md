@@ -137,6 +137,8 @@ fighter first. Stretch goal: turn a photographed sketch into a skin or weapon. T
 original sketches need to be supplied as image files. Done when the game reads as hand
 drawn at a glance and still performs well on phones.
 
+Original sketches saved for item 2 so far: Chain Flip, at art/sketches/chain-flip.jpg.
+
 Not planned for now: online play, coin or upgrade grinds, and more fighters before the
 current four feel clearly distinct.
 
