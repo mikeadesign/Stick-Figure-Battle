@@ -182,8 +182,8 @@ picks visibly change play, and team mode handles it sensibly.
 2. Make the drawings the art style. A pencil line look on fighters, paper texture in
 menus and HUD, and the original sketch on each fighter's select card. Prototype on one
 fighter first. Stretch goal: turn a photographed sketch into a skin or weapon. The
-original sketches are saved in art/sketches/ (reaper.jpg and chain-flip.jpg so far),
-outside the build, so they do not ship until this work uses them. Done when the game
+original sketches are saved in art/sketches/ (reaper.jpg and chain-flip.jpg so far,
+plus mystery.jpg for a planned sixth fighter not yet in the game), outside the build, so they do not ship until this work uses them. Done when the game
 reads as hand drawn at a glance and still performs well on phones.
 
 Not planned for now: online play, and coin or upgrade grinds.
