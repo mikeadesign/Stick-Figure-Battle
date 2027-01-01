@@ -599,45 +599,6 @@ const linkGeo = shared(new THREE.TorusGeometry(0.085, 0.026, 6, 12));
 linkGeo.scale(1, 1.6, 1);
 const chainMat = new THREE.MeshStandardMaterial({ color: '#9aa3b0', metalness: 0.85, roughness: 0.32 });
 
-export class ChainLine {
-  // A chain from a moving start (function) to an end point (function), drawn
-  // as alternating links along a sagging curve.
-  constructor(fx, getStart, getEnd, { maxLinks = 90, sag = 0.6 } = {}) {
-    this.fx = fx; this.getStart = getStart; this.getEnd = getEnd; this.sag = sag;
-    this.mesh = new THREE.InstancedMesh(linkGeo, chainMat, maxLinks);
-    this.mesh.castShadow = true;
-    this.mesh.frustumCulled = false;
-    fx.scene.add(this.mesh);
-    this.alive = true;
-    this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion();
-  }
-  update() {
-    if (!this.alive) { this.fx.scene.remove(this.mesh); return false; }
-    const a = this.getStart(), b = this.getEnd();
-    const dist = a.distanceTo(b);
-    const n = Math.min(this.mesh.instanceMatrix.count, Math.max(2, Math.floor(dist / 0.24)));
-    const prev = new THREE.Vector3(), cur = new THREE.Vector3(), dir = new THREE.Vector3();
-    const up = new THREE.Vector3(0, 1, 0);
-    for (let i = 0; i < n; i++) {
-      const t = i / (n - 1);
-      cur.lerpVectors(a, b, t);
-      cur.y -= Math.sin(t * Math.PI) * this.sag * Math.min(1, dist / 6);
-      if (i > 0) {
-        dir.subVectors(cur, prev).normalize();
-        this.q.setFromUnitVectors(up, dir);
-        if (i % 2) this.q.multiply(new THREE.Quaternion().setFromAxisAngle(up, Math.PI / 2));
-        this.m.compose(prev.clone().lerp(cur, 0.5), this.q, new THREE.Vector3(1, 1, 1));
-        this.mesh.setMatrixAt(i - 1, this.m);
-      }
-      prev.copy(cur);
-    }
-    this.mesh.count = n - 1;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    return true;
-  }
-  dispose() { this.alive = false; this.fx.scene.remove(this.mesh); }
-}
-
 // Coils of chain wrapped around a trapped fighter.
 export class ChainWrap {
   constructor(fx, fighter, duration) {
@@ -680,72 +641,33 @@ export class ChainWrap {
 }
 
 // ---------------------------------------------------------------- tentacle shield
+// What Swing Shield blocks and for how long. The wall you see is the Reaper's
+// own cape, which this pulls forward and lets go again.
 export class TentacleShield {
   constructor(fx, owner, duration) {
     this.fx = fx; this.owner = owner; this.dur = duration; this.t = 0;
-    this.group = new THREE.Group();
-    const mat = new THREE.MeshStandardMaterial({ color: '#4a1f6e', roughness: 0.3, metalness: 0.05, emissive: '#2a0840', emissiveIntensity: 0.6 });
-    this.uniforms = { uT: { value: 0 }, uGrow: { value: 0 } };
-    mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uT = this.uniforms.uT; sh.uniforms.uGrow = this.uniforms.uGrow;
-      sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', `#include <common>
-          uniform float uT; uniform float uGrow; attribute float aPhase; varying float vH;`)
-        .replace('#include <begin_vertex>', `
-          float h = position.y / 2.2;
-          vH = h;
-          vec3 transformed = position;
-          float g = clamp(uGrow * 1.3 - h * 0.3, 0.0, 1.0);
-          transformed.xz *= (1.0 - h * 0.85);
-          transformed.y *= g;
-          float w = sin(uT * 5.0 + aPhase + h * 4.0) * h * h * 0.55;
-          float w2 = cos(uT * 3.7 + aPhase * 1.7 + h * 3.0) * h * h * 0.3;
-          transformed.x += w;
-          transformed.z += w2 + h * h * 0.6; // curl outward
-        `);
-      sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vH;')
-        .replace('#include <color_fragment>', `#include <color_fragment>
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.72, 0.35, 0.95), smoothstep(0.55, 1.0, vH));
-          diffuseColor.rgb *= 0.65 + 0.35 * vH;`);
-    };
-    const N = 9;
-    for (let i = 0; i < N; i++) {
-      const g = new THREE.CylinderGeometry(0.2, 0.26, 2.2, 12, 24, false);
-      g.translate(0, 1.1, 0);
-      const ph = new Float32Array(g.attributes.position.count).fill(i * 1.37);
-      g.setAttribute('aPhase', new THREE.BufferAttribute(ph, 1));
-      const m = new THREE.Mesh(g, mat);
-      const a = (i / (N - 1) - 0.5) * 2.5; // arc in front
-      m.position.set(Math.sin(a) * 1.3, -0.1, Math.cos(a) * 1.3);
-      m.rotation.y = a;
-      m.scale.setScalar(0.75 + Math.abs(Math.sin(i * 2.1)) * 0.4);
-      m.castShadow = true;
-      this.group.add(m);
-    }
-    fx.scene.add(this.group);
+    this.grow = 0;       // 0 is still a cape, 1 is a full wall
+    this.yaw = 0;
     this.arc = 2.5 / 2 + 0.35;
   }
   get up() { return this.t < this.dur; }
   // Does an attack coming from world point `from` get blocked?
   blocks(from) {
-    if (!this.up || this.uniforms.uGrow.value < 0.6) return false;
+    if (!this.up || this.grow < 0.6) return false;
     const o = this.owner;
     const dx = from.x - o.pos.x, dz = from.z - o.pos.z;
-    const ang = Math.atan2(dx, dz) - this.group.rotation.y;
+    const ang = Math.atan2(dx, dz) - this.yaw;
     const a = Math.atan2(Math.sin(ang), Math.cos(ang));
     return Math.abs(a) < this.arc;
   }
   update(dt) {
     this.t += dt;
-    this.uniforms.uT.value += dt;
-    const grow = this.t < 0.25 ? this.t / 0.25 : this.t > this.dur ? Math.max(0, 1 - (this.t - this.dur) / 0.3) : 1;
-    this.uniforms.uGrow.value = grow;
-    this.group.position.copy(this.owner.pos);
-    this.group.rotation.y = this.owner.yaw;
+    this.grow = this.t < 0.25 ? this.t / 0.25 : this.t > this.dur ? Math.max(0, 1 - (this.t - this.dur) / 0.3) : 1;
+    this.yaw = this.owner.yaw;
+    const done = this.t > this.dur + 0.3;
+    this.owner.rig.cape.shield = done ? 0 : this.grow;
     if (this.t < 0.3 && Math.random() < 0.8) this.fx.particles.smoke(this.owner.pos.clone().add(new THREE.Vector3(Math.sin(this.owner.yaw) * 1.2, 0, Math.cos(this.owner.yaw) * 1.2)), '#4a2a66', 1, 0.8);
-    if (this.t > this.dur + 0.3) { this.fx.scene.remove(this.group); return false; }
-    return true;
+    return !done;
   }
 }
 
@@ -866,23 +788,32 @@ export function makeScythe() {
   const shaft = new THREE.Mesh(new THREE.TubeGeometry(shaftCurve, 16, 0.035, 8), wood);
   shaft.castShadow = true;
   g.add(shaft);
-  // crescent blade: outer arc minus inner arc, extruded thin
-  const s = new THREE.Shape();
-  const R = 0.85;
-  s.moveTo(0, 0);
-  s.absarc(-0.05, -0.3, R, Math.PI * 0.42, Math.PI * 0.98, false);
-  s.absarc(-0.25, -0.18, R * 0.82, Math.PI * 0.98, Math.PI * 0.45, true);
-  s.lineTo(0, 0);
-  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.012, bevelSegments: 1, curveSegments: 24 }), steel);
+  // Crescent blade: walk along its middle line, turning harder near the end so
+  // the tip hooks back toward the handle. Wide in the belly, sharp at the tip.
+  const STEPS = 28, outer = [], inner = [];
+  let x = 0.06, y = -0.02, heading = Math.PI * 0.58;
+  for (let i = 0; i <= STEPS; i++) {
+    const t = i / STEPS, w = 0.14 * Math.sin(Math.PI * (0.12 + 0.88 * t)) ** 0.8;
+    const nx = Math.sin(heading), ny = -Math.cos(heading);
+    outer.push(new THREE.Vector2(x + nx * w, y + ny * w));
+    inner.push(new THREE.Vector2(x - nx * w, y - ny * w));
+    x += Math.cos(heading) * 1.62 / STEPS; y += Math.sin(heading) * 1.62 / STEPS;
+    heading += (1.8 + 14 * t * t * t * t) / STEPS;
+  }
+  const s = new THREE.Shape([...outer, ...inner.reverse()]);
+  const blade = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.025, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.008, bevelSegments: 1 }), steel);
   blade.position.set(0.02, 1.1, -0.012);
   blade.castShadow = true;
   g.add(blade);
   // glowing edge
-  const edgeCurve = new THREE.ArcCurve(-0.05, -0.3, R + 0.005, Math.PI * 0.45, Math.PI * 0.97, false);
-  const ep = edgeCurve.getPoints(24).map((p) => new THREE.Vector3(p.x, p.y, 0.0125));
-  const edge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ep), 24, 0.014, 5), glow);
+  const ep = outer.map((p) => new THREE.Vector3(p.x, p.y, 0.0125));
+  const edge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ep), 32, 0.016, 5), glow);
   edge.position.copy(blade.position);
   g.add(edge);
+  // the ring that holds the blade, from the drawing
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 8, 20), steel);
+  ring.position.set(0.03, 1.12, 0);
+  g.add(ring);
   const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.12, 10), steel);
   collar.position.y = 1.08;
   g.add(collar);

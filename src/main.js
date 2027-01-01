@@ -79,20 +79,22 @@ function renderPortraits() {
     rig.applyPose(pose);
     rig.root.rotation.y = 0.35;
     rig.root.scale.setScalar(1);
+    rig.root.position.y = rig.plain.hipH - rig.drawn.hipH; // long legs shouldn't push his head out of the picture
     rig.setExpression('angry');
     scene.add(rig.root);
     rig.root.updateMatrixWorld(true);
     const anchor = rig.headPivot.getWorldPosition(new THREE.Vector3());
     rig.scarf.reset(anchor);
     for (let i = 0; i < 90; i++) rig.scarf.update(anchor, new THREE.Vector3(-0.6, 0.15, -1).normalize(), 1 / 60);
-    scene.add(rig.scarf.mesh);
+    for (let i = 0; i < 90; i++) rig.updateTrails(1 / 60);
+    scene.add(rig.cloth);
     // step back for anyone with something tall on their head
     const tall = def.headroom || 0;
     cam.position.set(0.35, 1.7 + tall * 0.4, 3.5 + tall * 1.1);
     cam.lookAt(0, 1.38 + tall * 0.4, 0);
     r.render(scene, cam);
     urls.push(r.domElement.toDataURL('image/png'));
-    scene.remove(rig.root); scene.remove(rig.scarf.mesh);
+    scene.remove(rig.root); scene.remove(rig.cloth);
   }
   r.dispose();
   return urls;

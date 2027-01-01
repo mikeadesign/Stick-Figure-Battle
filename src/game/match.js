@@ -176,7 +176,7 @@ export class Match {
     f.state = 'respawn';
     f.onGround = false;
     f.rig.root.visible = true;
-    f.rig.scarf.mesh.visible = true;
+    f.rig.cloth.visible = true;
     f.rig.scarf.initialized = false;
     f.spin = 0;
     f.setExpression('normal');
@@ -310,7 +310,7 @@ export class Match {
       if (!act || !act.hitboxes.length || a.state !== 'normal') continue;
       for (const hb of act.hitboxes) {
         if (act.t < hb.from || act.t > hb.to) continue;
-        a.jointWorld(hb.joint, tmp);
+        a.hitboxWorld(hb.joint, tmp);
         for (const t of this.fighters) {
           if (t === a || t.out || hb.hit.has(t)) continue;
           // distance from hitbox to target's body (vertical segment)

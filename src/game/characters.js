@@ -1,7 +1,9 @@
 import * as THREE from 'three';
-import { GroundSmash, TentacleShield, Vortex, ChainLine, ChainWrap, ShockRing, FlameRocket, Lightning, makeScythe, getGlowTex } from '../fx/vfx.js';
+import { GroundSmash, TentacleShield, Vortex, ChainWrap, ShockRing, FlameRocket, Lightning, makeScythe, getGlowTex } from '../fx/vfx.js';
 import { Burst } from '../fx/vfx.js';
-import { ACTIONS } from './poses.js';
+import { TentacleCape } from '../fx/cape.js';
+import { BodyChain, SlamChain } from '../fx/bodyChain.js';
+import { ACTIONS, ball, lerpPose } from './poses.js';
 import { ChasingBomb, SkippingBomb } from './bombs.js';
 import { Crack, Scorch } from './ground.js';
 import { freeObject, shared } from '../util/free.js';
@@ -207,10 +209,17 @@ function captureInHole(victim, smash, strong, attacker) {
   };
 }
 
+function ghostCape(rig) {
+  rig.cape = rig.addTrail(new TentacleCape());
+}
+
 const REAPER = {
   id: 'reaper', name: 'Reaper', title: 'The Weakest... until he finds his scythe',
   color: '#7b3fe4', scarfColor2: '#2a1240', speed: 6.6, weight: 0.85, jump: 10.2, dmg: 2.5, scale: 0.94, thin: true,
   attackStyle: 'scythe', flipDir: 1,
+  // look only: long, curved legs that are always a little bent
+  legLength: 1.3, hoseLegs: true,
+  drawPose: (p) => { p.lhF += 0.24; p.rhF += 0.24; p.lk += 0.42; p.rk += 0.42; p.lhO += 0.1; p.rhO += 0.1; return p; },
   blurb: 'Super weak with bare fists. Grab the glowing scythe to unlock his powers.',
   powers: [
     {
@@ -250,7 +259,7 @@ const REAPER = {
     },
     {
       name: 'Swing Shield', key: 'shield', cd: 7, locked: (f) => !f.data.hasScythe,
-      desc: 'Swing the scythe and a wall of tentacles rises up and blocks attacks from the front.',
+      desc: 'Swing the scythe and his ghostly cape sweeps forward into a wall of tentacles that blocks attacks from the front.',
       use(f, m) {
         if (!f.data.hasScythe) { m.sfx('locked', f.pos); f.cooldowns[1] = 0.5; return; }
         f.cooldowns[1] = this.cd;
@@ -309,30 +318,29 @@ const REAPER = {
     }
   },
   onHeartLost(f) { dropScythe(f); if (f.data.shield) f.data.shield.t = f.data.shield.dur; },
+  accessory: ghostCape,
   attach: attachScythe,
 };
 
 // ============================================================ CHAIN FLIP
 function chainAccessory(rig) {
-  const link = new THREE.TorusGeometry(0.045, 0.014, 5, 10);
-  const mat = new THREE.MeshStandardMaterial({ color: '#a7b0bd', metalness: 0.85, roughness: 0.3 });
-  for (const side of ['l', 'r']) {
-    const coil = new THREE.Group();
-    for (let i = 0; i < 9; i++) {
-      const m = new THREE.Mesh(link, mat);
-      const a = (i / 9) * Math.PI * 2;
-      m.position.set(Math.cos(a) * 0.075, -0.18 - i * 0.012, Math.sin(a) * 0.075);
-      m.rotation.set(i % 2 ? Math.PI / 2 : 0, -a, 0.3);
-      coil.add(m);
-    }
-    rig.arms[side].el.add(coil);
-  }
+  rig.tuck = 0;       // how tightly he is curled up, 0 to 1
+  rig.chain = rig.addTrail(new BodyChain());
+}
+
+// Send the chain from his body to a spot. It reaches it after `time` seconds.
+function shootChain(f, m, target, time) {
+  if (f.data.chainLine) f.data.chainLine.reel();
+  f.data.chainLine = m.fx.add(new SlamChain(m.fx, f, target, time));
 }
 
 const CHAIN = {
   id: 'chain', name: 'Chain Flip', title: 'Backflips that shake the world',
   color: '#2fa3e6', scarfColor2: '#0f4a73', speed: 7.0, weight: 1.05, jump: 10.6, dmg: 4.2, scale: 1.0,
   attackStyle: 'fists', idle: 'chain', flipDir: -1,
+  // look only: curl into a ball for Backflip Quake
+  hoseBack: true,
+  drawPose: (p, rig) => (rig.tuck > 0 ? { ...lerpPose(p, ball(), rig.tuck), bodyPitch: p.bodyPitch, hipY: p.hipY, curl: rig.tuck } : p),
   blurb: 'Backflip to shake the whole island. Throw his chain to trap anyone nearby.',
   powers: [
     {
@@ -418,12 +426,20 @@ const CHAIN = {
   },
   tick(f, dt) {
     const m = f.match;
+    // what he looks like: tucked in during the backflip, and his chain shows
+    // what it is doing and how close Chain Slam is to being ready
+    const { rig } = f, flipping = !!f.action && f.action.name === 'backflip';
+    rig.tuck = Math.min(1, Math.max(0, rig.tuck + (flipping ? dt / 0.14 : -dt / 0.12)));
+    if (f.data.chainLine && f.data.chainLine.home) f.data.chainLine = null;
+    rig.chain.quake = flipping;
+    rig.chain.away = !!f.data.chainLine;
+    rig.chain.ready = 1 - f.cooldowns[1] / CHAIN.powers[1].cd;
     // vortex physics
     const vx = f.data.vortex;
     if (vx) {
       if (!vx.active) {
         f.data.vortex = null;
-        if (f.data.chainLine) { f.data.chainLine.dispose(); f.data.chainLine = null; }
+        if (f.data.chainLine) f.data.chainLine.reel();
         f.data.rooted = false;
         if (f.action && f.action.name === 'hold') f.endAction();
       } else {
@@ -459,7 +475,7 @@ const CHAIN = {
 
 function slamClose(f, m) {
   f.startAction('slamDown', {
-    events: [[0.14, () => {
+    events: [[0.05, () => shootChain(f, m, () => (f.data.vortex ? f.data.vortex.pos : f.pos.clone().addScaledVector(f.forward(), 1.2)), 0.09)], [0.14, () => {
       const p = f.pos.clone().addScaledVector(f.forward(), 1.2);
       p.y = m.terrain.heightAt(p.x, p.z);
       const vx = m.fx.add(new Vortex(m.fx, p, { radius: 3.4, duration: 2.2 }));
@@ -475,22 +491,16 @@ function slamClose(f, m) {
 function throwChain(f, m, target) {
   const m2 = m;
   f.data.rooted = true;
-  const tip = f.jointWorld('rHand').clone();
   let flying = true;
   f.startAction('throwR', {
     events: [[0.22, () => {
       m2.sfx('whoosh', f.pos);
-      const start = f.jointWorld('rHand').clone();
-      const line = new ChainLine(m2.fx, () => f.jointWorld('rHand'), () => tip, { sag: 0.4 });
-      m2.fx.add(line);
-      f.data.chainLine = line;
+      shootChain(f, m2, () => target, 0.3);
       let t = 0;
       const fly = {
         update(dt) {
           t += dt;
           const k = Math.min(1, t / 0.3);
-          tip.lerpVectors(start, target, k);
-          tip.y += Math.sin(k * Math.PI) * 1.6;
           if (k >= 1 && flying) {
             flying = false;
             const vx = m2.fx.add(new Vortex(m2.fx, target, { radius: 3.3, duration: 2.6 }));
@@ -756,21 +766,16 @@ function bombyLook(rig) {
   rig.head.add(flame);
   rig.fuseFlame = flame;
 
-  for (const { sh, el, hand } of Object.values(rig.arms)) {
-    for (const part of [sh.children[0], el.children[0]]) part.scale.set(0.72, 1.22, 0.72);
-    el.position.y *= 1.22; hand.position.y *= 1.22;
-  }
-  for (const { hp, kn, foot } of Object.values(rig.legs)) {
-    for (const part of [hp.children[0], kn.children[0]]) part.scale.set(1.35, 1.12, 1.35);
-    kn.position.y *= 1.12; foot.position.y *= 1.12;
-  }
-  rig.spine.children[0].scale.set(1.5, 1, 1.5);
+  for (const part of rig.parts.arms) part.scale.set(0.72, BOMBY.armReach, 0.72);
+  for (const part of rig.parts.legs) part.scale.set(1.35, BOMBY.legReach, 1.35);
+  rig.parts.torso.scale.set(1.5, 1, 1.5);
 }
 
 const BOMBY = {
   id: 'bomby', name: 'Bomby', title: 'Short fuse, big boom',
   color: '#14c4a2', scarfColor2: '#17171c', speed: 7.0, weight: 1.0, jump: 10.6, dmg: 4.2, scale: 1.0,
   attackStyle: 'fists', idle: 'bomby', flipDir: 1,
+  armReach: 1.22, legReach: 1.12, // long limbs, and his punches and kicks reach as far
   headroom: 0.75, // the fuse and flame stand this far above his head
   blurb: 'Skips a flat bomb along the ground to blow a hole, and throws one that chases you.',
   powers: [
