@@ -77,6 +77,9 @@ export function arena({ teams = false, red, scythe = false } = {}) {
     by[f.def.id] = f;
     place(f, [-9, -3, 3, 9][i], -7);
   });
+  // three.js spends random numbers on naming every object it builds, so start the
+  // luck over here. Then how a fighter is drawn can't change how a test plays out.
+  seed(1);
   return { m, ...by };
 }
 

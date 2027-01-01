@@ -52,6 +52,24 @@ cracks the ground far away in a thin line, and Blaze burns it close by and all a
 All names are working names, and each one is set in one place, the `name`
 field in `src/game/characters.js`.
 
+Both original fighters are drawn from the sketches in `art/sketches/`. How a fighter is
+drawn never changes how it plays: hits are measured on a plain set of joints with the same
+proportions for everyone, so longer legs or a tucked pose don't move a hitbox.
+
+Reaper's look: a ghostly cape of dark purple tentacles hangs from his shoulders, partly
+see through, with soft edges and a faint glow. He always wears it, with or without the
+scythe. It sways when he stands still and streams behind him when he runs or jumps. His
+legs are long, curved tubes that stay a little bent, and the rest of him is thin and weak.
+The scythe blade is a sharp crescent that hooks back at the tip.
+
+Chain Flip's look: a thick chain is wrapped in loops around his chest and waist, with a length
+hanging down one side. It is the same chain in both powers, and it moves differently in each
+so they are easy to tell apart. During Backflip Quake he curls into a tight ball and the loose
+end streams off him in a rising spiral, then settles back when he lands. For Chain Slam it
+unwinds and shoots from his body to the target in a straight line, for a tap and a hold. The
+chain also shows the Chain Slam cooldown: it lies loose around his legs, winds back up from
+the chest down, and is only fully wrapped when Chain Slam is ready.
+
 Ground Smash (Reaper): the scythe slams down and the ground opens in a ring around him
 while he stays standing on a rock pillar. The result is random and is rolled the moment
 the smash starts: 22 percent strong, where anyone in the hole loses all three hearts, and
@@ -75,8 +93,9 @@ Swing Shield (Reaper): lasts 3.2 seconds and covers the front only. It stops thi
 come at him, not the ground under him. From the front it blocks projectiles and physical
 hits: melee, Flame Rocket, and Lightning Dash. It never blocks a ground power, so Ground
 Smash, Backflip Quake, Thunder Clap, and Fireball all go through, burning ground included.
-A blocked fighter is pushed back, except by a blocked Flame Rocket. It looks like a wall
-of tentacles.
+A blocked fighter is pushed back, except by a blocked Flame Rocket. The wall
+is made of his own cape: the tentacles sweep over his shoulders and around his sides, weave
+into a wavy wall in front of him, and flow back into the cape when it ends.
 
 Scythe: first appears about 3.5 seconds into the fight, at least 5 m away from the
 Reaper. It lasts 20 seconds once he picks it up, and is gone when he loses a heart. The

@@ -25,7 +25,7 @@ export class Fighter {
     this.name = def.name;
     this.rig = new StickRig(def);
     match.scene.add(this.rig.root);
-    match.scene.add(this.rig.scarf.mesh);
+    match.scene.add(this.rig.cloth);
     this.rig.root.traverse((o) => { o.renderOrder = 20; });
     this.rig.scarf.mesh.renderOrder = 20;
     this.blob = makeBlobShadow();
@@ -113,7 +113,7 @@ export class Fighter {
     this.state = 'normal';
     this.onGround = true;
     this.rig.root.visible = true;
-    this.rig.scarf.mesh.visible = true;
+    this.rig.cloth.visible = true;
     this.rig.scarf.initialized = false;
   }
 
@@ -194,6 +194,14 @@ export class Fighter {
     });
   }
 
+  // Where a hitbox is right now. Hands and feet are measured on the plain
+  // joints, so they stay put however the fighter is drawn.
+  hitboxWorld(name, out = new THREE.Vector3()) {
+    const limb = { Hand: 'hand', Foot: 'foot' }[name.slice(1)];
+    return limb ? this.rig.hitPoint(limb, name[0], out) : this.jointWorld(name, out);
+  }
+
+  // Where a hand or foot is drawn right now, for effects.
   jointWorld(name, out = new THREE.Vector3()) {
     const r = this.rig;
     switch (name) {
@@ -292,7 +300,7 @@ export class Fighter {
     this.state = 'dying';
     this.respawnT = 1.4;
     this.rig.root.visible = false;
-    this.rig.scarf.mesh.visible = false;
+    this.rig.cloth.visible = false;
     this.endActionSilently();
     this.loseHeart('splash');
   }
@@ -526,7 +534,7 @@ export class Fighter {
     if (this.marker) this.marker.visible = false;
     if (this.playerDisc) this.playerDisc.visible = false;
     this.rig.root.visible = false;
-    this.rig.scarf.mesh.visible = false;
+    this.rig.cloth.visible = false;
     this.ring.visible = false;
     this.blob.visible = false;
   }
@@ -586,7 +594,7 @@ export class Fighter {
     if (this.state === 'holefall') root.scale.setScalar((this.def.scale || 1) * Math.max(0.05, this.data.holeScale ?? 1));
     else root.scale.setScalar(this.def.scale || 1);
     // flips pivot around the pelvis; lift the body so it doesn't clip the ground
-    if (Math.abs(Math.sin(pitch)) > 0.05 || Math.abs(pitch) > 0.3) this.rig.body.position.y += Math.abs(Math.sin(pitch / 2)) * 0.25;
+    if (Math.abs(Math.sin(pitch)) > 0.05 || Math.abs(pitch) > 0.3) this.rig.lift(Math.abs(Math.sin(pitch / 2)) * 0.25);
     if (this.onGround && this.state !== 'launched' && Math.abs(pitch) < 0.3) this.rig.plantFeet(1);
 
     // flash while invulnerable
@@ -607,7 +615,8 @@ export class Fighter {
     const anchor = this.rig.headPivot.getWorldPosition(new THREE.Vector3());
     const back = this.forward(new THREE.Vector3()).negate();
     this.rig.scarf.update(anchor, back, dt);
-    this.rig.scarf.mesh.visible = root.visible || this.invuln > 0;
+    this.rig.updateTrails(dt, this.match.terrain);
+    this.rig.cloth.visible = root.visible || this.invuln > 0;
 
     // ground marker + blob shadow
     const g = this.match.terrain.heightAt(this.pos.x, this.pos.z);
@@ -644,7 +653,7 @@ export class Fighter {
 
   dispose() {
     const s = this.match.scene;
-    for (const o of [this.rig.root, this.rig.scarf.mesh, this.blob, this.ring, this.marker, this.playerDisc, this.data.reticle]) {
+    for (const o of [this.rig.root, this.rig.cloth, this.blob, this.ring, this.marker, this.playerDisc, this.data.reticle]) {
       if (!o) continue;
       s.remove(o);
       freeObject(o);

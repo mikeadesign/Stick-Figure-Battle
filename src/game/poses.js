@@ -109,6 +109,12 @@ export function trapped(t) {
   return P({ hipY: -0.02, lean: 0.05 + s, bodyRoll: s, headPitch: -0.15, lsF: 0.05, lsO: 0.06, le: 0.1, rsF: 0.05, rsO: 0.06, re: 0.1, lhO: 0.02, rhO: 0.02, lhF: 0.02, rhF: 0.02 });
 }
 
+// Curled into a tight ball, knees to the chest and arms around them. Chain Flip
+// is drawn like this during Backflip Quake.
+export function ball() {
+  return P({ lean: 0.1, headPitch: 1.5, lhF: 1.75, lhO: 0.1, lk: 2.35, rhF: 1.75, rhO: 0.1, rk: 2.35, lsF: 0.8, lsO: 0.3, le: 0.7, rsF: 0.8, rsO: 0.3, re: 0.7 });
+}
+
 export function ko() {
   return P({ hipY: -0.6, lean: 0.9, headPitch: 0.6, lsF: 0.2, lsO: 0.7, le: 0.2, rsF: 0.1, rsO: 0.8, re: 0.3, lhF: 1.3, lk: 2.0, rhF: 1.2, rk: 1.9 });
 }
