@@ -116,6 +116,7 @@ export class Audio {
         this.tone(o, { type: 'square', f0: 877 * P, f1: 877 * P, t: 0.14, v: 0.2 });
         break;
       case 'fireball': this.hiss(o, { t: 0.45, v: 0.45, f0: 800, f1: 200, type: 'lowpass' }); this.tone(o, { type: 'sawtooth', f0: 140, f1: 60, t: 0.3, v: 0.12 }); break;
+      case 'skip': this.tone(o, { type: 'square', f0: 520 * P, f1: 300 * P, t: 0.07, v: 0.14 }); this.hiss(o, { t: 0.08, v: 0.35, f0: 2400, f1: 700, type: 'bandpass', q: 2 }); break;
       case 'sizzle': this.hiss(o, { t: 0.22, v: 0.3, f0: 5000, f1: 2500, type: 'highpass' }); break;
       case 'rocket': this.hiss(o, { t: 0.8, v: 0.5, f0: 300, f1: 2500, type: 'bandpass', q: 1 }); break;
       case 'boom': this.tone(o, { f0: 140 * P, f1: 35, t: 0.5, v: 0.8 }); this.hiss(o, { t: 0.6, v: 0.55, f0: 2500, f1: 100 }); break;

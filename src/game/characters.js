@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GroundSmash, TentacleShield, Vortex, ChainLine, ChainWrap, ShockRing, FlameRocket, Lightning, makeScythe, getGlowTex } from '../fx/vfx.js';
 import { Burst } from '../fx/vfx.js';
 import { ACTIONS } from './poses.js';
+import { ChasingBomb, SkippingBomb } from './bombs.js';
 import { Crack, Scorch } from './ground.js';
 import { freeObject, shared } from '../util/free.js';
 void getGlowTex;
@@ -41,6 +42,16 @@ export const FIREBALL = {
   scorch: { radius: 3.4, duration: 4, every: 0.5, dmg: 2 },
 };
 
+// ============================================================ Bomby tuning
+export const BOUNCING_BOMB = {
+  cooldown: 8, skips: [3, 4, 5], distance: 2.5, speed: 13, fuse: 0.3,
+  hole: { radius: 2.5, duration: 1.5, hit: { dmg: 14, kb: 9.5, up: 0.7, color: '#ff8a30' } },
+};
+export const CHASING_BOMB = {
+  cooldown: 5, range: 14, time: 3, speed: 6.3, turn: 7,
+  hit: { dmg: 8, kb: 6.5, up: 0.45, radius: 0.6 },
+};
+
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 let _flameTex = null;
@@ -60,6 +71,26 @@ function flameTex() {
   ctx.fill();
   _flameTex = shared(new THREE.CanvasTexture(cv));
   return _flameTex;
+}
+
+// Bomby's big jagged flame, outlined like the drawing
+let _fuseFlameTex = null;
+function fuseFlameTex() {
+  if (_fuseFlameTex) return _fuseFlameTex;
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 160;
+  const ctx = cv.getContext('2d');
+  const shape = (s, color, outline) => {
+    const pts = [[64, 150], [30, 142], [38, 122], [16, 112], [24, 84], [14, 60], [34, 14], [46, 40], [62, 6], [72, 40], [88, 18], [90, 50], [112, 40], [118, 84], [108, 112], [114, 142], [90, 132]];
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](64 + (x - 64) * s, 146 + (y - 146) * s));
+    ctx.closePath();
+    ctx.fillStyle = color; ctx.fill();
+    if (outline) { ctx.strokeStyle = '#141418'; ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.stroke(); }
+  };
+  shape(1, '#ff5a12', true); shape(0.68, '#ffa01e'); shape(0.4, '#ffe66b');
+  _fuseFlameTex = shared(new THREE.CanvasTexture(cv));
+  _fuseFlameTex.colorSpace = THREE.SRGBColorSpace;
+  return _fuseFlameTex;
 }
 
 // ============================================================ helpers
@@ -695,5 +726,95 @@ const ZIP = {
   accessory: boltBand,
 };
 
-export const CHARACTERS = [REAPER, CHAIN, BLAZE, ZIP];
+// ============================================================ BOMBY
+// Everything that makes him look like the drawing: a crossed out face, a crooked
+// fuse with a big flame, thin arms, and a thick body and legs.
+function bombyLook(rig) {
+  const ink = new THREE.MeshBasicMaterial({ color: '#141418' });
+  // the X replaces the face, so the eyes and brows go
+  for (const o of [...rig.eyes, ...rig.brows, rig.xEyes]) { rig.face.remove(o); freeObject(o); }
+  rig.eyes = []; rig.brows = [];
+  // a marker line across the front of the head that sticks out past both edges
+  const line = (angle, r, shift = 0) => {
+    const pts = [];
+    for (let i = 0; i <= 12; i++) {
+      const s = (i / 12 * 2 - 1) * 0.43;
+      const z = Math.sqrt(Math.max(0, 0.325 ** 2 - s * s - shift * shift));
+      pts.push(v3(Math.cos(angle) * s - Math.sin(angle) * shift, Math.sin(angle) * s + Math.cos(angle) * shift, z));
+    }
+    rig.face.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r, 6), ink));
+  };
+  line(-1.05, 0.046);
+  line(0.2, 0.026, 0.04); line(0.08, 0.026); line(0.26, 0.026, -0.035);
+
+  const fuse = new THREE.CatmullRomCurve3([v3(0.1, 0.28), v3(0.17, 0.36), v3(0.2, 0.46), v3(0.2, 0.56)]);
+  rig.head.add(new THREE.Mesh(new THREE.TubeGeometry(fuse, 12, 0.022, 6), ink));
+  const flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: fuseFlameTex(), depthWrite: false, transparent: true, toneMapped: false }));
+  flame.center.set(0.5, 0.08);
+  flame.position.set(0.2, 0.54, 0);
+  flame.scale.set(0.38, 0.48, 1);
+  rig.head.add(flame);
+  rig.fuseFlame = flame;
+
+  for (const { sh, el, hand } of Object.values(rig.arms)) {
+    for (const part of [sh.children[0], el.children[0]]) part.scale.set(0.72, 1.22, 0.72);
+    el.position.y *= 1.22; hand.position.y *= 1.22;
+  }
+  for (const { hp, kn, foot } of Object.values(rig.legs)) {
+    for (const part of [hp.children[0], kn.children[0]]) part.scale.set(1.35, 1.12, 1.35);
+    kn.position.y *= 1.12; foot.position.y *= 1.12;
+  }
+  rig.spine.children[0].scale.set(1.5, 1, 1.5);
+}
+
+const BOMBY = {
+  id: 'bomby', name: 'Bomby', title: 'Short fuse, big boom',
+  color: '#14c4a2', scarfColor2: '#17171c', speed: 7.0, weight: 1.0, jump: 10.6, dmg: 4.2, scale: 1.0,
+  attackStyle: 'fists', idle: 'bomby', flipDir: 1,
+  headroom: 0.75, // the fuse and flame stand this far above his head
+  blurb: 'Skips a flat bomb along the ground to blow a hole, and throws one that chases you.',
+  powers: [
+    {
+      name: 'Bouncing Bomb', key: 'mine', cd: BOUNCING_BOMB.cooldown,
+      desc: 'Skip a flat bomb along the ground. Nobody knows how many times it skips before it blows a hole!',
+      use(f, m) {
+        if (!f.onGround) return;
+        f.cooldowns[0] = this.cd;
+        f.yaw = f.targetYaw; // straight where he is aiming, with no aim help
+        f.vel.x = 0; f.vel.z = 0;
+        f.startAction('throwR', {
+          events: [[0.22, () => {
+            m.bombs.push(new SkippingBomb(m, f, BOUNCING_BOMB));
+            m.sfx('whoosh', f.pos);
+          }]],
+        });
+      },
+    },
+    {
+      name: 'Chasing Bomb', key: 'bomb', cd: CHASING_BOMB.cooldown,
+      desc: 'Throw a bomb that chases the closest enemy for a few seconds. Run!',
+      use(f, m) {
+        f.cooldowns[1] = this.cd;
+        const tgt = nearestEnemy(f, CHASING_BOMB.range);
+        if (tgt) f.yaw = f.targetYaw = Math.atan2(tgt.pos.x - f.pos.x, tgt.pos.z - f.pos.z);
+        f.startAction('throwR', {
+          events: [[0.22, () => {
+            const p = f.jointWorld('rHand');
+            m.addProjectile(new ChasingBomb(m, f, p, tgt, CHASING_BOMB), { ...CHASING_BOMB.hit });
+            m.sfx('whoosh', p, 1.3);
+          }]],
+        });
+      },
+    },
+  ],
+  tick(f, dt) {
+    const flame = f.rig.fuseFlame;
+    if (!flame) return;
+    flame.scale.set(0.38 + Math.sin(f.t * 23) * 0.03, 0.48 + Math.sin(f.t * 17) * 0.06, 1);
+    if (Math.random() < dt * 6 && f.rig.root.visible) f.match.particles.hitSpark(flame.getWorldPosition(v3()), '#ffd27a', 1, 0.15);
+  },
+  accessory: bombyLook,
+};
+
+export const CHARACTERS = [REAPER, CHAIN, BLAZE, ZIP, BOMBY];
 export { attachScythe, dropScythe, nearestEnemy, randomLandSpot };

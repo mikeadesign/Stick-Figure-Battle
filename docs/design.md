@@ -6,8 +6,8 @@ Four stick figures fight on a tropical island. Hits raise a fighter's damage per
 and higher percent means bigger knockback. Getting knocked into the ocean costs one of
 three hearts, and the fighter drops back in with damage reset to zero. The last fighter
 standing wins. After 100 seconds of fighting the tide rises and the island shrinks, so
-matches end. In 72 free for all test matches with four computer fighters, all ended in about
-0.8 to 3.5 minutes. Computer fighters play on Easy, Normal, or Hard. Keyboard, gamepad,
+matches end. In 100 free for all test matches with four computer fighters, all ended in about
+0.3 to 3.6 minutes. Computer fighters play on Easy, Normal, or Hard. Keyboard, gamepad,
 and touch all work.
 
 Walking never takes a fighter off dry land into the sea. A fighter who ends up in the
@@ -18,7 +18,9 @@ wade out past the waterline.
 
 Up to four humans play on one screen. The keyboard is one player and each gamepad is
 another. Touch counts as the keyboard player. The computer fills the remaining spots so
-there are always four fighters. Each fighter can be picked only once. A Free for all /
+there are always four fighters. There are five to pick from, so one sits out each match.
+Each fighter can be picked only once, and the computer's fighters are drawn at random from
+the ones nobody picked. A Free for all /
 Teams switch adds 2v2 play, Red against Blue, with no friendly fire from hits or any
 power. Only a basic attack frees a chained teammate. Powers pass through teammates and
 don't free them. A computer fighter within 7 m drops what it is doing to run over and hit
@@ -32,9 +34,9 @@ The core idea is that the ground is part of the fight.
 Every fighter has one ground power that changes or shakes the ground, and one personal
 power that is their own trick. Reaper: Ground Smash (ground), Swing Shield (personal).
 Chain Flip: Backflip Quake (ground), Chain Slam (personal). Zip: Thunder Clap (ground),
-Lightning Dash (personal). Blaze: Fireball (ground), Flame Rocket (personal). New fighters
-are designed by answering two questions: what does he do to the ground, and what is his
-special trick?
+Lightning Dash (personal). Blaze: Fireball (ground), Flame Rocket (personal). Bomby:
+Bouncing Bomb (ground), Chasing Bomb (personal). New fighters are designed by answering two
+questions: what does he do to the ground, and what is his special trick?
 
 Every stage has its own way of breaking down so matches end, and ground powers react to
 the stage. The island sinks as the tide rises. The volcano is the next planned stage:
@@ -49,6 +51,10 @@ Reaper is the weakest fighter until he picks up his scythe, and both of his powe
 locked without it. Chain Flip is built around two powers that hit a big area. Both come
 from my son's character sheets. Blaze and Zip were added so a match has four fighters. Zip
 cracks the ground far away in a thin line, and Blaze burns it close by and all around him.
+Bomby comes from my son's character sheet too, and is the fifth fighter. His head is a round
+bomb with a lit fuse on top, and a big X crosses out his face. He has a thick dark body and
+legs, and long thin arms that curve up at the ends. Both of his bombs carry the mushroom
+cloud from the drawing.
 All names are working names, and each one is set in one place, the `name`
 field in `src/game/characters.js`.
 
@@ -73,8 +79,9 @@ Chain Flip holding a thrown chain, still gets caught.
 
 Swing Shield (Reaper): lasts 3.2 seconds and covers the front only. It stops things that
 come at him, not the ground under him. From the front it blocks projectiles and physical
-hits: melee, Flame Rocket, and Lightning Dash. It never blocks a ground power, so Ground
-Smash, Backflip Quake, Thunder Clap, and Fireball all go through, burning ground included.
+hits: melee, Flame Rocket, Lightning Dash, and Chasing Bomb. It never blocks a ground power, so Ground
+Smash, Backflip Quake, Thunder Clap, Fireball, and Bouncing Bomb all go through, burning
+ground included.
 A blocked fighter is pushed back, except by a blocked Flame Rocket. It looks like a wall
 of tentacles.
 
@@ -117,10 +124,32 @@ percent damage. Cooldown 5 seconds.
 Neither Thunder Clap nor Fireball hurts teammates, the burning ground included. Their
 numbers are `THUNDER_CLAP` and `FIREBALL` in `src/game/characters.js`.
 
+Bouncing Bomb (Bomby): he throws a flat, round bomb that looks like a land mine and spins
+like a frisbee. It skips low along the ground, straight where he aims it, with no steering,
+and holding the button changes nothing. It skips 3, 4, or 5 times, each as likely as the
+others, and every skip is 2.5 m, so the hole opens 7.5, 10, or 12.5 m away. Each skip leaves
+a small crack that does no damage. After the last skip its light turns solid red for 0.3
+seconds, then it blows a hole 2.5 m in every direction. Only the hole does damage: 14
+percent, once per fighter, with a shove away from it and no heart lost. The hole stays open
+for 1.5 seconds. Fighters in the air are safe from the blast, but coming down in the open
+hole still hurts. The bomb never hits anyone. It passes through fighters, trees, and rocks,
+and if it reaches the water it sinks and there is no hole. Cooldown 8 seconds.
+
+Chasing Bomb (Bomby): a quick throw at the closest enemy within 14 m. The round bomb chases
+that fighter for 3 seconds and then fizzles out without hurting anyone. It flies at 6.3 m a
+second, a little slower than the slowest fighter runs, so anyone can outrun it. It does 8
+percent to the first enemy it touches, even one it wasn't chasing. It pops harmlessly on
+trees and rocks and sinks in the water. With no enemy in range it flies straight ahead.
+Cooldown 5 seconds.
+
+Neither bomb hurts teammates, and Chasing Bomb never picks one and flies through them. The
+numbers are `BOUNCING_BOMB` and `CHASING_BOMB` in `src/game/characters.js`.
+
 Computer fighters notice a coming crack as often as a strong Ground Smash: 10 percent of
 the time on Easy, 60 on Normal, and 95 on Hard. One that notices steps out of its path if
 there is time and jumps over it if not. All of them run off burning ground after a moment
-and walk around it instead of through it.
+and walk around it instead of through it. They notice Bomby's skipping bomb just as often,
+get out of its path, and stay out of the open hole.
 
 ## Backlog, in order
 
@@ -138,8 +167,7 @@ original sketches are saved in art/sketches/ (reaper.jpg and chain-flip.jpg so f
 outside the build, so they do not ship until this work uses them. Done when the game
 reads as hand drawn at a glance and still performs well on phones.
 
-Not planned for now: online play, coin or upgrade grinds, and more fighters before the
-current four feel clearly distinct.
+Not planned for now: online play, and coin or upgrade grinds.
 
 Still open: test real controllers with the gamepad check overlay and add a mapping for
 any controller whose buttons don't match.

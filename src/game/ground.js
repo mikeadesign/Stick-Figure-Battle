@@ -5,7 +5,7 @@
 import { CrackDecal, ScorchMark } from '../fx/vfx.js';
 
 const STANDING = ['normal', 'hitstun', 'stunned', 'trapped', 'launched'];
-const standing = (o) => !o.out && o.onGround && o.invuln <= 0 && STANDING.includes(o.state);
+export const standing = (o) => !o.out && o.onGround && o.invuln <= 0 && STANDING.includes(o.state);
 
 // A straight crack from the owner's feet in the direction he faces. It is on
 // the list from the moment the power starts and opens when the windup is over.

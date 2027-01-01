@@ -45,9 +45,10 @@ export function makeStage() {
 }
 
 // Four computer fighters. In teams, Reaper and Chain Flip play Blaze and Zip,
-// unless red names two other fighters.
-export function computerSlots(red = ['reaper', 'chain']) {
-  return CHARACTERS.map((c, ci) => ({ ci, human: false, num: 1, team: red.includes(c.id) ? 0 : 1 }));
+// unless red names two other fighters. Bomby sits out unless fighters names him.
+export const FIRST_FOUR = ['reaper', 'chain', 'blaze', 'zip'];
+export function computerSlots(red = ['reaper', 'chain'], fighters = FIRST_FOUR) {
+  return fighters.map((id) => ({ ci: CHARACTERS.findIndex((c) => c.id === id), human: false, num: 1, team: red.includes(id) ? 0 : 1 }));
 }
 
 // The first match builds a few shared textures, and three.js spends random
@@ -61,11 +62,11 @@ export function warmUp(stage) {
 // A quiet fight for testing one rule: nobody moves unless the test sets their
 // intent, there are no trees or rocks, and no scythe appears unless asked for.
 // Fighters wait in a row at the back. Returns the match with each fighter by id.
-export function arena({ teams = false, red, scythe = false } = {}) {
+export function arena({ teams = false, red, fighters, scythe = false } = {}) {
   seed(1);
   const stage = makeStage();
   stage.colliders = [];
-  const m = new Match(stage, { slots: computerSlots(red), teams });
+  const m = new Match(stage, { slots: computerSlots(red, fighters), teams });
   m.phase = 'fight';
   if (!scythe) m.updateScythe = () => {};
   m.heard = [];
@@ -110,11 +111,11 @@ export function press(f, button) {
 
 // Play a whole match between computer fighters and check, every frame, that
 // nothing impossible happens. The same seed always plays the same match.
-export function playMatch({ seed: n, difficulty, teams }) {
+export function playMatch({ seed: n, difficulty, teams, fighters, red }) {
   const stage = makeStage();
   warmUp(stage);
   seed(n);
-  const m = new Match(stage, { slots: computerSlots(), difficulty, teams });
+  const m = new Match(stage, { slots: computerSlots(red, fighters), difficulty, teams });
   const problems = new Set();
   const seen = m.fighters.map((f) => ({ hearts: f.hearts, state: f.state, since: 0, action: null, actionSince: 0 }));
   let frames = 0;

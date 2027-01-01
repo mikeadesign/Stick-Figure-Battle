@@ -119,8 +119,8 @@ export class Burst {
 // ---------------------------------------------------------------- cracks + hole
 // Crack texture: red channel is the dark split in the ground, green is the
 // thin glowing core inside it.
-function crackTexture(seed, strong) {
-  const S = 1024, cv = document.createElement('canvas');
+function crackTexture(seed, strong, S = 1024) {
+  const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const ctx = cv.getContext('2d');
   const rnd = mulberry32(seed);
@@ -178,7 +178,7 @@ function edgeRadii(N, seed) {
 
 export class GroundSmash {
   // phases: cracks spread (0..0.45s), hole opens (0.5..0.8s), hold, close
-  constructor(fx, pos, { radius = 6, holeRadius = 4, strong = false, holdTime = 2.2, pillarRadius = 0.7 } = {}) {
+  constructor(fx, pos, { radius = 6, holeRadius = 4, strong = false, holdTime = 2.2, pillarRadius = 0.7, texture = 1024 } = {}) {
     this.fx = fx; this.pos = pos.clone(); this.t = 0; this.radius = radius; this.holeR = holeRadius; this.strong = strong; this.hold = holdTime;
     const T = fx.terrain;
     const pillarR = pillarRadius;
@@ -192,7 +192,7 @@ export class GroundSmash {
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
       stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.KeepStencilOp,
       uniforms: {
-        uTex: { value: crackTexture(Math.floor(Math.random() * 1e6), strong) },
+        uTex: { value: crackTexture(Math.floor(Math.random() * 1e6), strong, texture) },
         uReveal: { value: 0 }, uTime: { value: 0 }, uFade: { value: 1 }, uHole: { value: 0 },
         uGlow: { value: glowA }, uGlow2: { value: glowB },
       },
@@ -279,6 +279,13 @@ export class GroundSmash {
     fx.scene.add(this.light);
     this.holeOpen = 0;
     this.lastBuilt = -1;
+  }
+
+  // The same pit without the pillar, already breaking open, gone after `duration` seconds.
+  static hole(fx, pos, radius, duration) {
+    const pit = new GroundSmash(fx, pos, { radius: radius + 0.8, holeRadius: radius, pillarRadius: 0.01, holdTime: duration - 0.85, texture: 512 });
+    pit.t = 0.5;
+    return pit;
   }
 
   // Outer edge radius at angle index i for the current opening amount.
@@ -953,6 +960,136 @@ export class FlameRocket {
     this.fx.particles.fire(this.pos, 22, 1.8);
     this.fx.particles.hitSpark(this.pos, '#ffd27a', 12, 1.2);
     this.fx.particles.smoke(this.pos, '#3c3434', 5, 1.2);
+  }
+}
+
+// ---------------------------------------------------------------- Bomby's bombs
+// The mushroom cloud drawn on both bombs, in ink on a light disc.
+let cloudTex = null;
+function getCloudTex() {
+  if (cloudTex) return cloudTex;
+  const S = 128, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#f3efe4'; ctx.fillRect(0, 0, S, S);
+  ctx.strokeStyle = '#17171c'; ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(50, 104); ctx.lineTo(52, 66); ctx.lineTo(34, 64);
+  ctx.bezierCurveTo(12, 48, 34, 22, 64, 22);
+  ctx.bezierCurveTo(98, 22, 114, 50, 94, 62); ctx.lineTo(76, 66); ctx.lineTo(80, 104); ctx.closePath();
+  ctx.stroke();
+  cloudTex = shared(new THREE.CanvasTexture(cv));
+  cloudTex.colorSpace = THREE.SRGBColorSpace;
+  return cloudTex;
+}
+
+const flat = (color) => new THREE.MeshBasicMaterial({ color });
+const outlined = (geo, scale = 1.14) => {
+  const o = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: '#17171c', side: THREE.BackSide }));
+  o.scale.setScalar(scale);
+  return o;
+};
+
+// The flat bomb. `pos` belongs to the bomb and this follows it.
+export class SkippingMine {
+  constructor(fx, pos) {
+    this.fx = fx; this.pos = pos; this.t = 0; this.done = false; this.armed = false;
+    this.group = new THREE.Group();
+    const disc = new THREE.CylinderGeometry(0.3, 0.36, 0.12, 24);
+    this.group.add(new THREE.Mesh(disc, new THREE.MeshStandardMaterial({ color: '#59616e', roughness: 0.5, metalness: 0.4 })));
+    const edge = outlined(disc); edge.scale.set(1.12, 1.6, 1.12);
+    this.group.add(edge);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(0.25, 24), new THREE.MeshBasicMaterial({ map: getCloudTex() }));
+    top.rotation.x = -Math.PI / 2; top.position.y = 0.105;
+    this.group.add(top);
+    this.lamp = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), flat('#ff2b2b'));
+    this.lamp.position.set(0, 0.1, 0.2);
+    this.group.add(this.lamp);
+    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: getGlowTex(), color: '#ff2b2b', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    fx.scene.add(this.group); fx.scene.add(this.glow);
+    this.update(0);
+  }
+  update(dt) {
+    if (this.done) return false;
+    this.t += dt;
+    const on = this.armed || Math.sin(this.t * 40) > 0;
+    this.lamp.material.color.set(on ? '#ff2b2b' : '#5a1010');
+    this.glow.scale.setScalar(this.armed ? 2.6 + Math.sin(this.t * 50) * 0.4 : 0.9);
+    this.glow.material.opacity = on ? 0.9 : 0.15;
+    if (!this.armed) this.group.rotation.y += dt * 16;
+    this.group.position.copy(this.pos);
+    this.glow.position.copy(this.pos).setY(this.pos.y + 0.2);
+    return true;
+  }
+}
+
+// The small crack left by each skip. It is only for show.
+export class SkipCrack {
+  constructor(fx, pos) {
+    this.fx = fx; this.t = 0;
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      uniforms: { uA: { value: 1 }, uSeed: { value: Math.random() * 100 } },
+      vertexShader: 'varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+      fragmentShader: `uniform float uA, uSeed; varying vec2 vP;
+        float hash(float n){ return fract(sin(n * 91.7 + uSeed) * 4375.5); }
+        void main(){
+          float d = length(vP), k = (atan(vP.y, vP.x) / 6.28318 + 0.5) * 7.0, i = floor(k);
+          float len = 0.35 + 0.4 * hash(i);
+          float bend = (hash(i + floor(d * 7.0) * 3.1) - 0.5) * 0.35;
+          float w = abs(fract(k) - 0.5 + bend) * d * 0.9;
+          float a = smoothstep(0.05, 0.02, w) * smoothstep(len, len - 0.15, d);
+          a = max(a, smoothstep(0.14, 0.06, d)) * uA * 0.85;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(0.07, 0.05, 0.05, a);
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh = new THREE.Mesh(decalGeometry(fx.terrain, pos.x, pos.z, 1.6, 8, 0.05), this.mat);
+    this.mesh.position.set(pos.x, 0, pos.z);
+    this.mesh.renderOrder = 3;
+    fx.scene.add(this.mesh);
+  }
+  update(dt) {
+    this.t += dt;
+    this.mat.uniforms.uA.value = Math.min(1, Math.max(0, (2.2 - this.t) / 0.6));
+    return this.t < 2.2;
+  }
+}
+
+// The round bomb with a lit fuse, as in the drawing.
+export class ChasingBombModel {
+  constructor(fx, pos) {
+    this.fx = fx; this.pos = pos; this.t = 0; this.done = false;
+    this.group = new THREE.Group();
+    const ball = new THREE.SphereGeometry(0.27, 20, 16);
+    this.group.add(new THREE.Mesh(ball, flat('#f3efe4')), outlined(ball, 1.16));
+    // a cap of the ball that carries the picture, always toward the camera
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), new THREE.MeshBasicMaterial({ map: getCloudTex() }));
+    face.position.z = 0.272;
+    this.group.add(face);
+    const curve = new THREE.CatmullRomCurve3([[0.05, 0.24], [0.1, 0.4], [0.2, 0.5], [0.32, 0.54]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
+    this.group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.025, 6), flat('#17171c')));
+    this.tip = new THREE.Object3D();
+    this.tip.position.set(0.32, 0.54, 0);
+    this.group.add(this.tip);
+    this.glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: getGlowTex(), color: '#ff8a2a', blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    this.glow.scale.setScalar(0.8);
+    fx.scene.add(this.group); fx.scene.add(this.glow);
+    this.update(0);
+  }
+  update(dt) {
+    if (this.done) return false;
+    this.t += dt;
+    this.group.position.copy(this.pos);
+    this.group.position.y += Math.abs(Math.sin(this.t * 9)) * 0.12;
+    this.group.lookAt(this.fx.camera.position);
+    this.group.rotateZ(Math.sin(this.t * 9) * 0.18);
+    this.group.updateMatrixWorld(true);
+    this.tip.getWorldPosition(this.glow.position);
+    this.fx.particles.fire(this.glow.position, 1, 0.5);
+    if (Math.random() < dt * 30) this.fx.particles.hitSpark(this.glow.position, '#ffd27a', 1, 0.2);
+    return true;
   }
 }
 

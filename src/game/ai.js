@@ -2,10 +2,10 @@
 // water, use their powers when the situation fits and make mistakes at a
 // rate that depends on difficulty.
 
-import { FIREBALL, SMASH_HOLE_RADIUS, THUNDER_CLAP, strongSmashWarning } from './characters.js';
+import { BOUNCING_BOMB, CHASING_BOMB, FIREBALL, SMASH_HOLE_RADIUS, THUNDER_CLAP, strongSmashWarning } from './characters.js';
 
 // smashNotice is the chance to react to a strong Ground Smash warning or to a
-// crack coming this way, and smashReact is about how many seconds that takes.
+// crack or a skipping bomb coming this way, and smashReact is about how many seconds that takes.
 const LEVELS = {
   easy: { react: 0.42, attackRate: 0.35, powerChance: 0.35, edgeCare: 0.7, block: 0.1, smashNotice: 0.1, smashReact: 0.4 },
   normal: { react: 0.24, attackRate: 0.6, powerChance: 0.6, edgeCare: 0.9, block: 0.35, smashNotice: 0.6, smashReact: 0.25 },
@@ -38,7 +38,8 @@ export class AI {
     this.retargetT = 0;
     this.smashSeen = null;  // the last strong smash this fighter made up its mind about
     this.smashDodge = null; // { by, wait, center, exit } while getting away from one
-    this.cracksSeen = new Map(); // seconds until this fighter reacts to each crack, Infinity if never
+    this.seen = new Map();  // seconds until this fighter reacts to each crack or bomb, Infinity if never
+    this.aimAt = null;      // face this fighter for the throw being made
     this.scorchT = 0;       // how long this fighter has been standing on burning ground
   }
 
@@ -139,31 +140,34 @@ export class AI {
     const h = m.terrain.heightAt(f.pos.x, f.pos.z);
     if ((r > 12 || h < m.terrain.water + 0.7) && Math.random() < this.L.edgeCare) { gx -= f.pos.x / r * 2; gz -= f.pos.z / r * 2; }
 
+    if (this.aimAt) { gx = this.aimAt.pos.x - f.pos.x; gz = this.aimAt.pos.z - f.pos.z; this.aimAt = null; }
     const len = Math.hypot(gx, gz);
     it.mx = len > 0.05 ? gx / len : 0;
     it.mz = len > 0.05 ? gz / len : 0;
     return it;
   }
 
-  // Step out of a crack's path or jump over it, and keep off burning ground.
+  // Step out of a crack's path or jump over it, get away from a skipping bomb,
+  // and keep off burning ground and out of the holes bombs leave.
   // This changes where the plan wanted to go, so it runs every frame.
   watchTheGround(it, dt) {
     const f = this.f, m = this.m;
-    const scorch = m.scorches.find((s) => s.owner !== f && !m.allies(f, s.owner) && s.covers(f.pos, GROUND_MARGIN * 2));
-    const onFire = !!scorch && scorch.covers(f.pos, GROUND_MARGIN);
+    const scorch = [...m.scorches, ...m.holes].find((s) => s.owner !== f && !m.allies(f, s.owner) && s.covers(f.pos, GROUND_MARGIN * 2));
+    const onFire = !!scorch && scorch.covers(f.pos);
     this.scorchT = onFire ? this.scorchT + dt : 0;
     // getting out of a strong smash's hole matters more than either
     const running = this.smashDodge && this.smashDodge.wait <= 0 && Math.hypot(f.pos.x - this.smashDodge.center.x, f.pos.z - this.smashDodge.center.z) < SMASH_SAFE_RADIUS;
     if (running) return;
     if (scorch) this.leaveScorch(it, scorch, onFire);
 
-    for (const c of this.cracksSeen.keys()) if (!m.cracks.includes(c)) this.cracksSeen.delete(c);
-    for (const c of m.cracks) {
-      if (c.owner === f || m.allies(f, c.owner) || c.passed.has(f)) continue;
-      if (!this.cracksSeen.has(c)) this.cracksSeen.set(c, Math.random() < this.L.smashNotice ? this.L.smashReact * (0.7 + Math.random() * 0.6) : Infinity);
-      const wait = this.cracksSeen.get(c) - dt;
-      this.cracksSeen.set(c, wait);
-      if (wait <= 0) this.dodgeCrack(it, c);
+    const coming = [...m.cracks, ...m.bombs];
+    for (const c of this.seen.keys()) if (!coming.includes(c)) this.seen.delete(c);
+    for (const c of coming) {
+      if (c.owner === f || m.allies(f, c.owner) || (c.passed && c.passed.has(f))) continue;
+      if (!this.seen.has(c)) this.seen.set(c, Math.random() < this.L.smashNotice ? this.L.smashReact * (0.7 + Math.random() * 0.6) : Infinity);
+      const wait = this.seen.get(c) - dt;
+      this.seen.set(c, wait);
+      if (wait <= 0) (m.bombs.includes(c) ? this.dodgeBomb(it, c) : this.dodgeCrack(it, c));
     }
   }
 
@@ -188,6 +192,32 @@ export class AI {
     const canStep = dry && out / f.def.speed + 0.08 < time;
     // a jump lasts about 0.7 seconds, so wait until the crack is close
     if (!canStep && f.onGround && time < 0.25) it.jump = true;
+  }
+
+  // Nobody knows where the bomb will stop, so clear the whole line it is on.
+  // Once it has landed, run straight away from it, and jump if it is too late.
+  dodgeBomb(it, b) {
+    const f = this.f, m = this.m, safe = BOUNCING_BOMB.hole.radius + GROUND_MARGIN;
+    if (f.action || f.data.rooted) return;
+    let dx = f.pos.x - b.pos.x, dz = f.pos.z - b.pos.z;
+    if (b.landed) {
+      const d = Math.hypot(dx, dz);
+      if (d > safe) return;
+      if (d < 0.01) { dx = b.dir.z; dz = -b.dir.x; }
+      if (f.onGround && b.fuse < 0.12 && (safe - d) / f.def.speed > b.fuse) it.jump = true;
+    } else {
+      const along = dx * b.dir.x + dz * b.dir.z, side = dx * b.dir.z - dz * b.dir.x;
+      if (Math.abs(side) > safe || along < -safe || b.travel + along > Math.max(...BOUNCING_BOMB.skips) * BOUNCING_BOMB.distance + safe) return;
+      // to the side this fighter is already on, unless that is the sea
+      let s = side < 0 ? -1 : 1;
+      const dry = (w) => m.terrain.isLand(f.pos.x + b.dir.z * w * 2, f.pos.z - b.dir.x * w * 2, 0.3);
+      if (!dry(s) && dry(-s)) s = -s;
+      dx = b.dir.z * s; dz = -b.dir.x * s;
+    }
+    const len = Math.hypot(dx, dz);
+    if (!m.terrain.isLand(f.pos.x + dx / len, f.pos.z + dz / len, 0.3)) return;
+    it.mx = dx / len; it.mz = dz / len;
+    it.attack = it.p1 = it.p2 = false;
   }
 
   leaveScorch(it, scorch, onFire) {
@@ -291,6 +321,8 @@ export class AI {
     const id = this.f.def.id;
     if (id === 'blaze' && this.f.cooldowns[0] <= 0) return 2;
     if (id === 'blaze' && this.f.cooldowns[1] <= 0) return 6;
+    if (id === 'bomby' && this.f.cooldowns[0] <= 0) return 8;
+    if (id === 'bomby' && this.f.cooldowns[1] <= 0) return 5;
     if (id === 'reaper' && this.f.data.hasScythe) return 1.6;
     return 1.15;
   }
@@ -327,6 +359,16 @@ export class AI {
       // the clap needs someone in line, on the ground
       if (f.cooldowns[1] <= 0 && facing && tg.onGround && d < THUNDER_CLAP.length - 2 && usePower() && Math.random() < 0.6) { it.p2 = true; return; }
       if (f.cooldowns[0] <= 0 && d > 2 && d < 7 && usePower() && Math.random() < 0.6) { it.p1 = true; return; }
+    }
+    if (id === 'bomby') {
+      const reach = BOUNCING_BOMB.skips.map((n) => n * BOUNCING_BOMB.distance), r = BOUNCING_BOMB.hole.radius;
+      if (f.cooldowns[0] <= 0 && f.onGround && tg.onGround && d > reach[0] - r && d < reach.at(-1) + r && usePower()) {
+        // the bomb goes where he faces, so aim first
+        this.aimAt = tg;
+        it.p1 = true;
+        return;
+      }
+      if (f.cooldowns[1] <= 0 && d < CHASING_BOMB.range && usePower()) { it.p2 = true; return; }
     }
     if (d < 1.7 && Math.random() < L.attackRate) { it.attack = true; return; }
     if (tg.onGround === false && d < 2.5 && Math.random() < 0.3) it.jump = true;
