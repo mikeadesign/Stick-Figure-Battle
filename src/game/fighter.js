@@ -6,7 +6,7 @@ import { clamp } from '../util/noise.js';
 import { freeObject } from '../util/free.js';
 
 const GRAVITY = 28;
-// Red and Blue teams, picked to stand apart from the four fighters' own colors
+// Red and Blue teams, picked to stand apart from the fighters' own colors
 export const TEAM_COLORS = ['#ff2d55', '#2b5cff'];
 export const TEAM_NAMES = ['Red Team', 'Blue Team'];
 const _v = new THREE.Vector3();
@@ -637,7 +637,7 @@ export class Fighter {
       const camD = this.match.camera.position.distanceTo(this.pos);
       const sz = camD * 0.052;
       this.marker.scale.setScalar(sz);
-      this.marker.position.copy(this.pos).add(_v.set(0, 2.35 * (this.def.scale || 1) + sz * 0.45 + Math.sin(this.t * 5) * sz * 0.08, 0));
+      this.marker.position.copy(this.pos).add(_v.set(0, 2.35 * (this.def.scale || 1) + (this.def.headroom || 0) + sz * 0.45 + Math.sin(this.t * 5) * sz * 0.08, 0));
       this.playerDisc.visible = show && on;
       this.playerDisc.position.set(this.pos.x, g + 0.05, this.pos.z);
       this.playerDisc.rotation.z = this.t * 1.2;

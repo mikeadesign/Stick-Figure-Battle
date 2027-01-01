@@ -7,6 +7,17 @@ import { AI } from './ai.js';
 import { clamp, damp } from '../util/noise.js';
 import { freeObject } from '../util/free.js';
 
+// Every fighter except the ones already taken, in random order. A match has four
+// spots and there are more fighters than that, so someone sits out each time.
+export function shuffledFighters(taken = []) {
+  const left = CHARACTERS.map((_, i) => i).filter((i) => !taken.includes(i));
+  for (let i = left.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [left[i], left[j]] = [left[j], left[i]];
+  }
+  return left;
+}
+
 const SPAWNS = [[0, 5.5], [5.5, 0], [0, -5.5], [-5.5, 0]];
 
 export class Match {
@@ -28,6 +39,8 @@ export class Match {
     this.projectiles = [];
     this.cracks = [];
     this.scorches = [];
+    this.bombs = []; // skipping ones only, see bombs.js
+    this.holes = [];
     this.time = 0;
     this.dt = 0;
     this.hitstop = 0;
@@ -44,7 +57,7 @@ export class Match {
     this.lastCount = 4;
 
     if (!slots) {
-      const order = [playerChar, ...[0, 1, 2, 3].filter((i) => i !== playerChar)];
+      const order = [playerChar, ...shuffledFighters([playerChar])].slice(0, 4);
       slots = order.map((ci, i) => ({ ci, human: i === 0 && !demo, device: 'all', num: 1, team: i < 2 ? 0 : 1 }));
     }
     this.slots = slots;
@@ -278,6 +291,8 @@ export class Match {
     this.resolveProjectiles();
     this.cracks = this.cracks.filter((c) => c.update(this, dt));
     this.scorches = this.scorches.filter((s) => s.update(this, dt));
+    this.bombs = this.bombs.filter((b) => b.update(this, dt));
+    this.holes = this.holes.filter((h) => h.update(this, dt));
     this.separate();
     if (fighting) this.updateScythe(dt);
 

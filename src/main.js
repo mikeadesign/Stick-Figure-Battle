@@ -69,8 +69,6 @@ function renderPortraits() {
   d.position.set(2, 3, 4);
   scene.add(d);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
-  cam.position.set(0.35, 1.7, 3.5);
-  cam.lookAt(0, 1.38, 0);
   const urls = [];
   for (const def of CHARACTERS) {
     const rig = new StickRig(def);
@@ -90,6 +88,10 @@ function renderPortraits() {
     for (let i = 0; i < 90; i++) rig.scarf.update(anchor, new THREE.Vector3(-0.6, 0.15, -1).normalize(), 1 / 60);
     for (let i = 0; i < 90; i++) rig.updateTrails(1 / 60);
     scene.add(rig.cloth);
+    // step back for anyone with something tall on their head
+    const tall = def.headroom || 0;
+    cam.position.set(0.35, 1.7 + tall * 0.4, 3.5 + tall * 1.1);
+    cam.lookAt(0, 1.38 + tall * 0.4, 0);
     r.render(scene, cam);
     urls.push(r.domElement.toDataURL('image/png'));
     scene.remove(rig.root); scene.remove(rig.cloth);
@@ -102,7 +104,7 @@ ui.setPortraits(renderPortraits());
 // ---------------------------------------------------------------- flow
 function startDemo() {
   if (match) match.dispose();
-  match = new Match(stage, { playerChar: Math.floor(Math.random() * 4), difficulty: 'normal', demo: true });
+  match = new Match(stage, { playerChar: Math.floor(Math.random() * CHARACTERS.length), difficulty: 'normal', demo: true });
   match.phase = 'fight';
 }
 

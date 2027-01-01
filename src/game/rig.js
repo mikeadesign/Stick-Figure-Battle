@@ -61,21 +61,21 @@ export function neutralPose() {
 const _knee = new THREE.Vector3(), _ankle = new THREE.Vector3();
 
 // The joints of a stick figure with nothing drawn on them.
-function makeJoints(thigh, shin) {
+function makeJoints({ upperArm, foreArm, thigh, shin }, hipH) {
   const group = (parent, x, y) => { const g = new THREE.Group(); g.position.set(x, y, 0); if (parent) parent.add(g); return g; };
   const root = group(null, 0, 0);          // placed at the feet, yaw = facing
-  const body = group(root, 0, thigh + shin); // pivot at pelvis, used for flips
+  const body = group(root, 0, hipH); // pivot at pelvis, used for flips
   const spine = group(body, 0, 0);
   const arms = {}, legs = {};
   for (const [side, sx] of [['l', 1], ['r', -1]]) {
     const sh = group(spine, sx * 0.03, DIM.torso - 0.06);
-    const el = group(sh, 0, -DIM.upperArm);
-    arms[side] = { sh, el, hand: group(el, 0, -DIM.foreArm) };
+    const el = group(sh, 0, -upperArm);
+    arms[side] = { sh, el, hand: group(el, 0, -foreArm) };
     const hp = group(body, sx * 0.06, 0);
     const kn = group(hp, 0, -thigh);
     legs[side] = { hp, kn, foot: group(kn, 0, -shin) };
   }
-  return { root, body, spine, arms, legs, hipH: thigh + shin, tmp: new THREE.Vector3(), tmp2: new THREE.Vector3() };
+  return { root, body, spine, arms, legs, hipH, tmp: new THREE.Vector3(), tmp2: new THREE.Vector3() };
 }
 
 function poseJoints(j, p) {
@@ -108,14 +108,18 @@ function plantJoints(j, amount) {
 
 // A fighter has two sets of joints. Everything you see hangs on the drawn set,
 // and a fighter can change how it looks with `legLength`, `hoseLegs`,
-// `hoseBack`, and `drawPose`. Hits are measured on the plain set, which has the same
-// proportions for everyone, so a new look never changes a hitbox.
+// `hoseBack`, and `drawPose`. Hits are measured on the plain set, which none of those
+// touch, so a new look never changes a hitbox. Only `armReach` and `legReach`,
+// like Bomby's long arms, lengthen both.
 export class StickRig {
   constructor(def) {
     this.def = def;
     const legLength = def.legLength || 1;
-    this.plain = makeJoints(DIM.thigh, DIM.shin);
-    this.drawn = makeJoints(DIM.thigh * legLength, DIM.shin * legLength);
+    const arm = def.armReach || 1, leg = def.legReach || 1;
+    const limbs = { upperArm: DIM.upperArm * arm, foreArm: DIM.foreArm * arm, thigh: DIM.thigh * leg, shin: DIM.shin * leg };
+    this.plain = makeJoints(limbs, DIM.hipH);
+    this.drawn = makeJoints({ ...limbs, thigh: limbs.thigh * legLength, shin: limbs.shin * legLength }, DIM.hipH * legLength);
+    this.parts = { torso: null, arms: [], legs: [] }; // the drawn pieces, for a look to reshape
     Object.assign(this, { root: this.drawn.root, body: this.drawn.body, spine: this.drawn.spine, arms: this.drawn.arms, legs: this.drawn.legs });
     this.root.scale.setScalar(def.scale || 1);
     // things that trail behind in world space: the scarf, a cape, a chain
@@ -137,6 +141,7 @@ export class StickRig {
       const torso = mk(capsule(DIM.torso, limbR * 1.08));
       torso.rotation.x = Math.PI; // point up
       this.spine.add(torso);
+      this.parts.torso = torso;
     }
 
     // Head
@@ -163,8 +168,9 @@ export class StickRig {
     // Arms come off the upper torso, legs off the pelvis.
     for (const side of ['l', 'r']) {
       const { sh, el, hand } = this.arms[side];
-      sh.add(mk(capsule(DIM.upperArm, limbR)));
-      el.add(mk(capsule(DIM.foreArm, limbR)));
+      const upper = mk(capsule(DIM.upperArm, limbR)), fore = mk(capsule(DIM.foreArm, limbR));
+      sh.add(upper); el.add(fore);
+      this.parts.arms.push(upper, fore);
       hand.add(mk(new THREE.SphereGeometry(limbR * 1.32, 12, 10)));
     }
     if (def.hoseLegs) {
@@ -178,8 +184,9 @@ export class StickRig {
     for (const side of ['l', 'r']) {
       const { hp, kn, foot } = this.legs[side];
       if (!this.hose) {
-        hp.add(mk(capsule(DIM.thigh * legLength, limbR)));
-        kn.add(mk(capsule(DIM.shin * legLength, limbR)));
+        const thigh = mk(capsule(DIM.thigh * legLength, limbR)), shin = mk(capsule(DIM.shin * legLength, limbR));
+        hp.add(thigh); kn.add(shin);
+        this.parts.legs.push(thigh, shin);
       }
       const fg = new THREE.CapsuleGeometry(limbR * 1.1, 0.12, 4, 8);
       fg.rotateX(Math.PI / 2);

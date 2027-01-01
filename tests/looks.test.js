@@ -19,9 +19,20 @@ describe('a look never changes a hitbox', () => {
   };
   for (const def of CHARACTERS) for (const name in poses) {
     test(`${def.name}, ${name}`, () => {
-      expect(limbs(def, poses[name])).toEqual(limbs({ color: def.color, scale: def.scale }, poses[name]));
+      expect(limbs(def, poses[name])).toEqual(limbs({ color: def.color, scale: def.scale, armReach: def.armReach, legReach: def.legReach }, poses[name]));
     });
   }
+});
+
+test("Bomby's arms and legs are drawn as long as his hits reach", () => {
+  const def = CHARACTERS.find((c) => c.id === 'bomby'), rig = new StickRig(def);
+  def.accessory(rig);
+  rig.applyPose(Poses.stance(0.4, 'bomby'));
+  rig.plantFeet();
+  for (const side of ['l', 'r']) for (const [limb, part] of [['hand', rig.arms[side].hand], ['foot', rig.legs[side].foot]]) {
+    expect(at(rig.hitPoint(limb, side))).toEqual(at(part.getWorldPosition(new THREE.Vector3())));
+  }
+  expect(rig.hitPoint('hand', 'l').distanceTo(rig.arms.l.sh.getWorldPosition(new THREE.Vector3()))).toBeGreaterThan(0.6);
 });
 
 test('the Swing Shield wall is his cape, moved in front of him and back again', () => {

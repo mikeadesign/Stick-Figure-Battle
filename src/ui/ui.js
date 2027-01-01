@@ -1,5 +1,6 @@
 import { ICONS } from './icons.js';
 import { CHARACTERS } from '../game/characters.js';
+import { shuffledFighters } from '../game/match.js';
 import { TEAM_COLORS, TEAM_NAMES } from '../game/fighter.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -198,8 +199,9 @@ export class UI {
 
   nextFree(from, step) {
     const k = this.kb();
-    for (let n = 1; n <= 4; n++) {
-      const i = (from + step * n + 8) % 4;
+    const N = CHARACTERS.length;
+    for (let n = 1; n <= N; n++) {
+      const i = (from + step * n + N * n) % N;
       if (!this.takenBy(i, k)) return i;
     }
     return from;
@@ -262,8 +264,8 @@ export class UI {
         const k = this.kb();
         if (k && !k.touched && this.players.length === 1) this.players.length = 0;
         if (this.players.length >= 4) { this.msg('All four player spots are full'); continue; }
-        const free = [0, 1, 2, 3].find((i) => !this.takenBy(i));
-        p = { device, pick: free ?? 0, locked: false, team: this.defaultTeam() };
+        const free = CHARACTERS.findIndex((c, i) => !this.takenBy(i));
+        p = { device, pick: free, locked: false, team: this.defaultTeam() };
         this.players.push(p);
         this.audio.unlock();
         this.audio.play('click');
@@ -272,7 +274,7 @@ export class UI {
         continue;
       }
       if ((action === 'left' || action === 'right') && !p.locked) {
-        p.pick = (p.pick + (action === 'right' ? 1 : 3)) % 4;
+        p.pick = (p.pick + (action === 'right' ? 1 : CHARACTERS.length - 1)) % CHARACTERS.length;
         this.audio.play('click');
       } else if (action === 'a') {
         if (!p.locked) this.lockIn(p);
@@ -351,14 +353,14 @@ export class UI {
   refreshDiff() { this.menu.querySelectorAll('.diff button').forEach((b) => b.classList.toggle('on', b.dataset.d === this.difficulty)); if (this.playersEl) this.renderLobby(); }
 
   // Turn the lobby into match slots: humans first in player order, then the
-  // computer takes the fighters nobody picked. In team mode teammates sit
+  // computer takes from the fighters nobody picked, at random. In team mode teammates sit
   // next to each other (Red first) so they spawn side by side.
   buildConfig() {
     const waiting = this.players.findIndex((p) => !p.locked);
     if (waiting >= 0) return { error: `P${waiting + 1} is still picking a fighter` };
     const humans = this.players.map((p, n) => ({ ci: p.pick, human: true, device: p.device, num: n + 1, team: p.team }));
     if (humans.length === 1) humans[0].device = 'all'; // one human can use every controller, like before
-    const left = [0, 1, 2, 3].filter((i) => !humans.some((h) => h.ci === i));
+    const left = shuffledFighters(humans.map((h) => h.ci));
     let slots;
     if (this.teamMode) {
       slots = [];
@@ -369,7 +371,7 @@ export class UI {
         while (slots.filter((s) => s.team === team).length < 2) slots.push({ ci: left.shift(), human: false, team });
       }
     } else {
-      slots = [...humans, ...left.map((ci) => ({ ci, human: false, team: 0 }))];
+      slots = [...humans, ...left.map((ci) => ({ ci, human: false, team: 0 }))].slice(0, 4);
     }
     return { slots, teams: this.teamMode, difficulty: this.difficulty };
   }
