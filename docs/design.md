@@ -18,7 +18,7 @@ wade out past the waterline.
 
 Up to four humans play on one screen. The keyboard is one player and each gamepad is
 another. Touch counts as the keyboard player. The computer fills the remaining spots so
-there are always four fighters. There are five to pick from, so one sits out each match.
+there are always four fighters. There are six to pick from, so two sit out each match.
 Each fighter can be picked only once, and the computer's fighters are drawn at random from
 the ones nobody picked. A Free for all /
 Teams switch adds 2v2 play, Red against Blue, with no friendly fire from hits or any
@@ -35,8 +35,9 @@ Every fighter has one ground power that changes or shakes the ground, and one pe
 power that is their own trick. Reaper: Ground Smash (ground), Swing Shield (personal).
 Chain Flip: Backflip Quake (ground), Chain Slam (personal). Zip: Thunder Clap (ground),
 Lightning Dash (personal). Blaze: Fireball (ground), Flame Rocket (personal). Bomby:
-Bouncing Bomb (ground), Chasing Bomb (personal). New fighters are designed by answering two
-questions: what does he do to the ground, and what is his special trick?
+Bouncing Bomb (ground), Chasing Bomb (personal). The mystery fighter: Head Slam (ground),
+Sniff Bite (personal). New fighters are designed by answering two questions: what does he
+do to the ground, and what is his special trick?
 
 Every stage has its own way of breaking down so matches end, and ground powers react to
 the stage. The island sinks as the tide rises. The volcano is the next planned stage:
@@ -54,14 +55,18 @@ cracks the ground far away in a thin line, and Blaze burns it close by and all a
 Bomby comes from my son's character sheet too, and is the fifth fighter. His head is a round
 bomb with a lit fuse on top, and a big X crosses out his face. He has a thick dark body and
 legs, and long thin arms that curve up at the ends. Both of his bombs carry the mushroom
-cloud from the drawing.
+cloud from the drawing. The mystery fighter is the sixth, and also comes from my son's drawing,
+`art/sketches/mystery.jpg`. Nobody knows his name, on purpose, so the game shows ??? and his
+card calls him unknown.
 All names are working names, and each one is set in one place, the `name`
-field in `src/game/characters.js`.
+field in `src/game/characters.js`. The mystery fighter's `title`, right beside it, is the line
+that says nobody knows his name, so change both if he ever gets one.
 
 Both original fighters are drawn from the sketches in `art/sketches/`. How a fighter is
 drawn doesn't change how it plays: hits are measured on joints kept apart from the drawn ones,
-so Reaper's longer legs or a tucked pose don't move a hitbox. Bomby's long arms and legs are
-the exception, and his punches and kicks reach as far as they look.
+so Reaper's longer legs or a tucked pose don't move a hitbox. Bomby's and the mystery
+fighter's long arms and legs are the exception, and their punches and kicks reach as far as
+they look.
 
 Reaper's look: a ghostly cape of dark purple tentacles hangs from his shoulders, partly
 see through, with soft edges and a faint glow. He always wears it, with or without the
@@ -76,6 +81,17 @@ end streams off him in a rising spiral, then settles back when he lands. For Cha
 unwinds and shoots from his body to the target in a straight line, for a tap and a hold. The
 chain also shows the Chain Slam cooldown: it lies loose around his legs, winds back up from
 the chest down, and is only fully wrapped when Chain Slam is ready.
+
+The mystery fighter's look: an egg shaped green head with a wide mouth of jagged teeth and no
+eyes, a hooded cloak, a thin dark body, long legs, and very long arms that reach out in front
+of him. The hood is soft cloth with a deep opening that never covers his face or teeth. The
+cloak hangs from his shoulders over his back and sides, sways when he stands, and trails when
+he runs or jumps. It is solid charcoal cloth with a slight green tint at the plain edges. It
+never glows, shows through, or splits into tentacles, so he can't be mistaken for the Reaper.
+It ends above his knees and stays open in front, so his arms and legs are easy to see. His neck
+and arms stretch for his powers and snap back afterward. The hood goes with his head and the
+cloak stays on his shoulders, so the stretched neck shows between them. In Head Slam the head goes up and over in an arc, and in Sniff Bite it goes out in a
+flat straight line, so the two are easy to tell apart.
 
 Ground Smash (Reaper): the scythe slams down and the ground opens in a ring around him
 while he stays standing on a rock pillar. The result is random and is rolled the moment
@@ -98,9 +114,9 @@ Chain Flip holding a thrown chain, still gets caught.
 
 Swing Shield (Reaper): lasts 3.2 seconds and covers the front only. It stops things that
 come at him, not the ground under him. From the front it blocks projectiles and physical
-hits: melee, Flame Rocket, Lightning Dash, and Chasing Bomb. It never blocks a ground power, so Ground
-Smash, Backflip Quake, Thunder Clap, Fireball, and Bouncing Bomb all go through, burning
-ground included. A blocked fighter is pushed back, except by a blocked Flame Rocket. The wall
+hits: melee, Flame Rocket, Lightning Dash, Chasing Bomb, and Sniff Bite. It never blocks a
+ground power, so Ground Smash, Backflip Quake, Thunder Clap, Fireball, Bouncing Bomb, and Head
+Slam all go through, burning ground included. A blocked fighter is pushed back, except by a blocked Flame Rocket. The wall
 is made of his own cape: the tentacles sweep over his shoulders and around his sides, weave
 into a wavy wall in front of him, and flow back into the cape when it ends.
 
@@ -164,11 +180,33 @@ Cooldown 5 seconds.
 Neither bomb hurts teammates, and Chasing Bomb never picks one and flies through them. The
 numbers are `BOUNCING_BOMB` and `CHASING_BOMB` in `src/game/characters.js`.
 
+Head Slam (the mystery fighter): his neck stretches, his head arcs up high overhead, and 0.5
+seconds after he starts it slams into the ground ahead of him. That opens a hole in a short lane
+straight in front of him, 5.5 m long and 2.4 m wide, and enemies standing there take 14 percent
+damage with a shove and lose no heart. At the same moment his arms shoot forward and grab
+enemies standing beside the lane, up to 4.5 m ahead and 2.5 m to each side. They are dragged to
+the middle of the hole in a quarter of a second and take the same 14 percent. Nobody takes it
+twice. Fighters in the air as it lands are safe from the hole and the arms, and so is anyone
+who steps there afterward. A hit before it lands stops it, and a hit during the drag makes him
+let go. The Reaper can't be dragged off his rock pillar. Cooldown 8 seconds.
+
+Sniff Bite (the mystery fighter): he smells the closest enemy within 7.5 m, in any direction. A
+green scent trail links the two for half a second while he turns to follow them. For the last
+0.15 seconds the trail is red and his aim is locked, so that is the moment to step aside or jump.
+Then his neck shoots out 7.5 m, flat and straight, and he bites the first enemy in the way for 10
+percent. Trees and rocks stop it. With no enemy in range there is no trail and he strikes
+straight ahead. A hit before the strike stops it. Cooldown 4 seconds.
+
+Neither power hurts, grabs, or smells teammates, and the bite passes through them. The numbers
+are `HEAD_SLAM` and `SNIFF_BITE` in `src/game/characters.js`.
+
 Computer fighters notice a coming crack as often as a strong Ground Smash: 10 percent of
 the time on Easy, 60 on Normal, and 95 on Hard. One that notices steps out of its path if
 there is time and jumps over it if not. All of them run off burning ground after a moment
 and walk around it instead of through it. They notice Bomby's skipping bomb just as often,
-get out of its path, and stay out of the open hole.
+get out of its path, and stay out of the open hole. They notice a coming Head Slam at the same
+rates and step aside or jump, and one with a scent trail on it notices at those rates too and runs
+sideways out of the bite's line.
 
 ## Backlog, in order
 
@@ -182,8 +220,8 @@ picks visibly change play, and team mode handles it sensibly.
 2. Make the drawings the art style. A pencil line look on fighters, paper texture in
 menus and HUD, and the original sketch on each fighter's select card. Prototype on one
 fighter first. Stretch goal: turn a photographed sketch into a skin or weapon. The
-original sketches are saved in art/sketches/ (reaper.jpg and chain-flip.jpg so far,
-plus mystery.jpg for a planned sixth fighter not yet in the game), outside the build, so they do not ship until this work uses them. Done when the game
+original sketches are saved in art/sketches/ (reaper.jpg, chain-flip.jpg, and mystery.jpg
+so far), outside the build, so they do not ship until this work uses them. Done when the game
 reads as hand drawn at a glance and still performs well on phones.
 
 Not planned for now: online play, and coin or upgrade grinds.

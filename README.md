@@ -1,6 +1,6 @@
 # Stick Figure Battle Royale
 
-A 3D stick figure brawler that runs in the browser, built with three.js. Pick one of five fighters with super powers and battle three others on a tropical island until one is left standing. The idea, Reaper, Chain Flip, and Bomby come from a 7 year old game designer.
+A 3D stick figure brawler that runs in the browser, built with three.js. Pick one of six fighters with super powers and battle three others on a tropical island until one is left standing. The idea, Reaper, Chain Flip, Bomby, and the mystery fighter come from a 7 year old game designer.
 
 ## Play
 
@@ -60,6 +60,8 @@ The scythe crumbles after 20 seconds, or when he loses a heart, and a new one ap
 
 **Bomby.** His head is a bomb with a lit fuse. *Bouncing Bomb* skips a flat bomb along the ground, and nobody knows if it will skip 3, 4, or 5 times before it blows a hole. *Chasing Bomb* follows the closest enemy for 3 seconds. Outrun it, or block it with Swing Shield.
 
+**???** Nobody knows his name. *Head Slam* arcs his head up high and smashes a hole in the ground in front of him, while his long arms drag enemies into it. Jump to save yourself. *Sniff Bite* links him to the closest enemy with a scent trail, and then his neck shoots out and he bites. Step aside when the trail turns red, or block it with Swing Shield.
+
 ## Design calls made for the open questions
 
 The character sheets left some questions open. These are the answers the game uses for now. They're easy to change in `src/game/characters.js`.
@@ -69,14 +71,14 @@ The character sheets left some questions open. These are the answers the game us
 - **Scythe:** spawns away from the Reaper, lasts 20 seconds, and drops when he loses a heart.
 - **Backflip Quake:** dizzies everyone on the ground for 1.1 seconds and does 7 percent damage within 5.5 m. He can't hurt himself with it.
 - **Chain Slam:** trapped fighters stay stuck for 2.6 seconds. A hit from anyone frees them with extra knockback. After escaping, a fighter can't be trapped again for 3 seconds. A close slam can trap Chain Flip himself after a short delay. The thrown chain reaches up to 11 m.
-- **Cooldowns:** Ground Smash 10 s, Swing Shield 7 s, Backflip Quake 8 s, Chain Slam 7 s, Fireball 8 s, Flame Rocket 5 s, Lightning Dash 3.2 s, Thunder Clap 8 s, Bouncing Bomb 8 s, Chasing Bomb 5 s.
+- **Cooldowns:** Ground Smash 10 s, Swing Shield 7 s, Backflip Quake 8 s, Chain Slam 7 s, Fireball 8 s, Flame Rocket 5 s, Lightning Dash 3.2 s, Thunder Clap 8 s, Bouncing Bomb 8 s, Chasing Bomb 5 s, Head Slam 8 s, Sniff Bite 4 s.
 
 ## How it's built
 
 Everything is generated in code. There are no models, textures, or sound files.
 
 - `src/world/` holds the island heightfield, water, sky, clouds, trees, grass and rocks. The water shader reads the island's height and shoreline distance from a data texture, so the shallow color, the caustics and the foam rolling onto the sand all follow the real coastline.
-- `src/game/rig.js` defines the stick figure as a joint hierarchy with capsule limbs. `poses.js` defines poses as sets of joint angles and keyframed attacks. `fighter.js` handles movement, knockback, ring outs and animation blending. `characters.js` has the five fighters and their powers, `bombs.js` has Bomby's bombs, and `ai.js` has the computer opponents.
+- `src/game/rig.js` defines the stick figure as a joint hierarchy with capsule limbs. `poses.js` defines poses as sets of joint angles and keyframed attacks. `fighter.js` handles movement, knockback, ring outs and animation blending. `characters.js` has the six fighters and their powers, `bombs.js` has Bomby's bombs, `mystery.js` has the mystery fighter's slam and bite, and `ai.js` has the computer opponents.
 - `src/fx/` holds particles and power effects. The Ground Smash pit uses a stencil mask so the hole looks cut into the island with dirt walls going down, and the fighters who fall in are drawn inside it.
 - `src/audio.js` synthesizes every sound and the music loop with Web Audio.
 - `tools/` has Playwright scripts that step the game frame by frame in headless Chrome and save screenshots. They're used for visual checks (`?test=1` turns off the live loop and exposes `window.__game`).

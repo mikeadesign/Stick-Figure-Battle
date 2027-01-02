@@ -13,11 +13,11 @@ test.each(matches)('free for all match on $difficulty, seed $seed, plays to the 
   if (r.standing.length) expect(r.winner).toBe(r.standing[0]);
 }, 60000);
 
-// Bomby in place of each of the others in turn
-const withBomby = FIRST_FOUR.map((id, i) => ({ without: id, difficulty: ['easy', 'normal', 'hard', 'normal'][i], seed: i + 1 }));
+// Bomby and the mystery fighter in place of each of the others in turn
+const swaps = ['bomby', 'mystery'].flatMap((who) => FIRST_FOUR.map((id, i) => ({ who, without: id, difficulty: ['easy', 'normal', 'hard', 'normal'][i], seed: i + 1 })));
 
-test.each(withBomby)('free for all match with Bomby instead of $without plays to the end', ({ without, difficulty, seed }) => {
-  const r = playMatch({ seed, difficulty, teams: false, fighters: FIRST_FOUR.map((id) => (id === without ? 'bomby' : id)) });
+test.each(swaps)('free for all match with $who instead of $without plays to the end', ({ who, without, difficulty, seed }) => {
+  const r = playMatch({ seed, difficulty, teams: false, fighters: FIRST_FOUR.map((id) => (id === without ? who : id)) });
   expect(r.problems).toEqual([]);
   expect(r.ended).toBe(true);
 }, 60000);

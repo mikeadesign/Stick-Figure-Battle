@@ -32,6 +32,9 @@ export class Crack {
     this.dir = this.owner.forward();
   }
 
+  // Half the width of what hurts, this far along it.
+  halfAt() { return this.half; }
+
   // Where p is compared to the crack: along it, and off to one side of it.
   where(p) {
     const x = p.x - this.pos.x, z = p.z - this.pos.z;

@@ -12,8 +12,10 @@ test.each(matches)('team match on $difficulty, seed $seed, plays to the end', ({
   expect(r.teamsLeft).toBeLessThanOrEqual(1);
 }, 60000);
 
-test.each(['easy', 'hard'])('team match with Bomby on %s plays to the end', (difficulty) => {
-  const r = playMatch({ seed: 1, difficulty, teams: true, fighters: ['bomby', 'chain', 'blaze', 'zip'], red: ['bomby', 'chain'] });
+const swaps = ['bomby', 'mystery'].flatMap((who) => ['easy', 'hard'].map((difficulty) => ({ who, difficulty })));
+
+test.each(swaps)('team match with $who on $difficulty plays to the end', ({ who, difficulty }) => {
+  const r = playMatch({ seed: 1, difficulty, teams: true, fighters: [who, 'chain', 'blaze', 'zip'], red: [who, 'chain'] });
   expect(r.problems).toEqual([]);
   expect(r.ended).toBe(true);
   expect(r.teamsLeft).toBeLessThanOrEqual(1);

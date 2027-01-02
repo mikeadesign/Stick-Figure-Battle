@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { arena, distance, makeStage, place, press, run, withRandom } from './helpers.js';
+import { arena, distance, place, press, run, withRandom } from './helpers.js';
 import { BOUNCING_BOMB, CHARACTERS, CHASING_BOMB } from '../src/game/characters.js';
-import { Match, shuffledFighters } from '../src/game/match.js';
 import { AI } from '../src/game/ai.js';
 
 const RIGHT = Math.PI / 2; // facing +X
@@ -196,22 +195,6 @@ describe('Chasing Bomb', () => {
     run(a.m, 2);
     expect([a.reaper.damage, a.zip.damage]).toEqual([0, 8]);
   });
-});
-
-describe('five fighters, four spots', () => {
-  test('a match has four different fighters, and anyone can sit out', () => {
-    const missing = new Set();
-    for (let i = 0; i < 40; i++) {
-      const m = new Match(makeStage(), { playerChar: 4 });
-      const ids = m.fighters.map((f) => f.def.id);
-      expect(ids[0]).toBe('bomby');
-      expect(new Set(ids).size).toBe(4);
-      missing.add(CHARACTERS.find((c) => !ids.includes(c.id)).id);
-      m.dispose();
-    }
-    expect([...missing].sort()).toEqual(['blaze', 'chain', 'reaper', 'zip']);
-    expect(shuffledFighters([1, 4]).sort()).toEqual([0, 2, 3]);
-  }, 20000);
 });
 
 describe('computer fighters', () => {

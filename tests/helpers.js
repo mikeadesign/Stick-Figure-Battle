@@ -45,7 +45,8 @@ export function makeStage() {
 }
 
 // Four computer fighters. In teams, Reaper and Chain Flip play Blaze and Zip,
-// unless red names two other fighters. Bomby sits out unless fighters names him.
+// unless red names two other fighters. Bomby and the mystery
+// fighter sit out unless fighters names them.
 export const FIRST_FOUR = ['reaper', 'chain', 'blaze', 'zip'];
 export function computerSlots(red = ['reaper', 'chain'], fighters = FIRST_FOUR) {
   return fighters.map((id) => ({ ci: CHARACTERS.findIndex((c) => c.id === id), human: false, num: 1, team: red.includes(id) ? 0 : 1 }));

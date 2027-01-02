@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mulberry32 } from '../util/noise.js';
 import { freeObject, shared } from '../util/free.js';
+import { Tubes } from '../util/tube.js';
 
 // Visual effects that live in the world for a moment. Each effect has
 // update(dt) returning false when finished.
@@ -398,6 +399,24 @@ export class GroundSmash {
   }
 }
 
+// The pit Head Slam opens: a short lane instead of a circle, closed again after a
+// second. `pos` is its middle, and half and long are half its width and length.
+// The cracks around it come from the CrackDecal.
+export class LanePit extends GroundSmash {
+  constructor(fx, pos, dir, long, half) {
+    super(fx, pos, { radius: 1, holeRadius: half, pillarRadius: 0.01, holdTime: 0.4, texture: 16 });
+    this.mesh.visible = false;
+    this.t = 0.5;
+    this.lane = [];
+    for (let i = 0; i < this.N; i++) {
+      const a = (i / this.N) * Math.PI * 2, x = Math.cos(a), z = Math.sin(a);
+      const along = Math.abs(x * dir.x + z * dir.z) / long, side = Math.abs(x * dir.z - z * dir.x) / half;
+      this.lane.push((along ** 4 + side ** 4) ** -0.25);
+    }
+  }
+  outerR(i, open) { return Math.max(this.P + 0.05, this.E[i % this.N] * 0.95 * this.lane[i % this.N] * open); }
+}
+
 // ---------------------------------------------------------------- straight crack
 // Draws a Crack from src/game/ground.js. The dark split wanders like a lightning
 // bolt inside the strip that hurts, and opens as far as the crack has reached.
@@ -422,6 +441,8 @@ export class CrackDecal {
     this.mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      // not over an open pit
+      stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.KeepStencilOp,
       uniforms: {
         uReach: { value: 0 }, uLen: { value: length }, uHalf: { value: half }, uFade: { value: 1 }, uTime: { value: 0 },
         uSeed: { value: Math.random() * 100 }, uSplit: { value: crack.spec.split }, uGlow: { value: new THREE.Color(crack.spec.colors[0]) }, uGlow2: { value: new THREE.Color(crack.spec.colors[1]) },
@@ -1021,6 +1042,98 @@ export class ChasingBombModel {
     this.fx.particles.fire(this.glow.position, 1, 0.5);
     if (Math.random() < dt * 30) this.fx.particles.hitSpark(this.glow.position, '#ffd27a', 1, 0.2);
     return true;
+  }
+}
+
+// ---------------------------------------------------------------- the mystery fighter
+// The smell he follows: a wavy ribbon from his nose to the one he is about to
+// bite. It drifts toward him in green, and turns red once his aim is locked.
+export class ScentTrail {
+  constructor(fx, bite) {
+    this.fx = fx; this.bite = bite; this.target = bite.target; this.t = 0; this.fade = 1;
+    this.tubes = new Tubes(1, 28, 6);
+    this.pts = new Float32Array(28 * 3);
+    this.mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      uniforms: { uT: { value: 0 }, uA: { value: 1 }, uColor: { value: new THREE.Color('#8dff3a') } },
+      vertexShader: 'attribute float aAlong; varying float vS; void main(){ vS = aAlong; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float uT, uA; uniform vec3 uColor; varying float vS;
+        void main(){
+          float puff = 0.55 + 0.45 * sin(vS * 34.0 + uT * 26.0);
+          gl_FragColor = vec4(mix(uColor, vec3(1.0), puff * 0.25), uA * (0.45 + 0.5 * puff));
+          #include <colorspace_fragment>
+        }`,
+    });
+    this.mesh = new THREE.Mesh(this.tubes.geometry, this.mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = 21;
+    fx.scene.add(this.mesh);
+    this.update(0);
+  }
+  update(dt) {
+    this.t += dt;
+    const { bite, pts } = this, n = this.tubes.points;
+    if (bite.done || !bite.target) this.fade -= dt / 0.15;
+    if (this.fade <= 0) return false;
+    const a = bite.owner.headWorld(), b = this.target.chest();
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, far = Math.min(1, this.t / 0.15);
+    for (let i = 0; i < n; i++) {
+      const s = i / (n - 1), k = s * far, loose = Math.sin(s * Math.PI);
+      const w = Math.sin(s * d * 2.2 + this.t * 9) * 0.22 * loose, v = Math.cos(s * d * 1.7 + this.t * 7) * 0.16 * loose;
+      pts[i * 3] = a.x + dx * k + (dz / d) * w;
+      pts[i * 3 + 1] = a.y - 0.05 + (b.y - a.y) * k + v;
+      pts[i * 3 + 2] = a.z + dz * k - (dx / d) * w;
+    }
+    this.tubes.shape(0, pts, 0, (s) => 0.03 + 0.07 * s);
+    this.tubes.commit();
+    const u = this.mat.uniforms;
+    u.uT.value = this.t; u.uA.value = this.fade;
+    u.uColor.value.set(bite.locked ? '#ff3b3b' : '#8dff3a');
+    // the smell itself, coming off the target
+    if (!bite.locked && Math.random() < dt * 40) {
+      this.fx.particles.emit({ pos: b.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 1.2, (Math.random() - 0.5) * 0.6)), vel: new THREE.Vector3(-dx / d, 0.6, -dz / d), life: 0.5, size: 0.4, sizeEnd: 0.1, color: '#a8ff5a', alpha: 0.7, alphaEnd: 0, kind: 0 });
+    }
+    return true;
+  }
+}
+
+// Two rows of jagged teeth that snap shut on whoever was bitten.
+let teethTex = null;
+function getTeethTex() {
+  if (teethTex) return teethTex;
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 64;
+  const ctx = cv.getContext('2d');
+  ctx.beginPath(); ctx.moveTo(6, 8);
+  for (const [x, y] of [[18, 46], [33, 12], [48, 58], [64, 14], [80, 58], [95, 12], [110, 46], [122, 8]]) ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.fillStyle = '#fffdf4'; ctx.fill();
+  ctx.strokeStyle = '#17171c'; ctx.lineWidth = 7; ctx.lineJoin = 'round'; ctx.stroke();
+  teethTex = shared(new THREE.CanvasTexture(cv));
+  teethTex.colorSpace = THREE.SRGBColorSpace;
+  return teethTex;
+}
+export class BiteMark {
+  constructor(fx, target) {
+    this.target = target; this.t = 0;
+    this.group = new THREE.Group();
+    this.rows = [1, -1].map((s) => {
+      const row = new THREE.Sprite(new THREE.SpriteMaterial({ map: getTeethTex(), transparent: true, depthTest: false, toneMapped: false }));
+      row.renderOrder = 31;
+      // a sprite can't be flipped by its size, so the lower row is turned over
+      if (s < 0) row.material.rotation = Math.PI;
+      row.scale.set(1.5, 0.75, 1);
+      this.group.add(row);
+      return row;
+    });
+    fx.scene.add(this.group);
+    this.update(0);
+  }
+  update(dt) {
+    this.t += dt;
+    const open = Math.max(0, 1 - this.t / 0.09);
+    this.group.position.copy(this.target.chest());
+    this.rows.forEach((row, i) => { row.position.y = (i ? -1 : 1) * (0.24 + 0.6 * open); row.material.opacity = Math.min(1, (0.42 - this.t) / 0.15); });
+    return this.t < 0.4;
   }
 }
 

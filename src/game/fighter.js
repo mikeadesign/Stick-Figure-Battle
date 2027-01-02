@@ -607,7 +607,7 @@ export class Fighter {
       const lp = this.rig.head.worldToLocal(this.match.camera.position.clone());
       let yaw = Math.atan2(lp.x, lp.z);
       yaw = Math.max(-0.85, Math.min(0.85, yaw));
-      const pitch = Math.max(-0.45, Math.min(0.1, -Math.atan2(lp.y, Math.hypot(lp.x, lp.z)) * 0.6));
+      const pitch = this.rig.levelFace ? 0 : Math.max(-0.45, Math.min(0.1, -Math.atan2(lp.y, Math.hypot(lp.x, lp.z)) * 0.6));
       const face = this.rig.face;
       face.rotation.y += (yaw - face.rotation.y) * Math.min(1, dt * 10);
       face.rotation.x += (pitch - face.rotation.x) * Math.min(1, dt * 10);

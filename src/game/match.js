@@ -41,6 +41,7 @@ export class Match {
     this.scorches = [];
     this.bombs = []; // skipping ones only, see bombs.js
     this.holes = [];
+    this.bites = [];
     this.time = 0;
     this.dt = 0;
     this.hitstop = 0;
@@ -293,6 +294,7 @@ export class Match {
     this.scorches = this.scorches.filter((s) => s.update(this, dt));
     this.bombs = this.bombs.filter((b) => b.update(this, dt));
     this.holes = this.holes.filter((h) => h.update(this, dt));
+    this.bites = this.bites.filter((b) => b.update(this, dt));
     this.separate();
     if (fighting) this.updateScythe(dt);
 
