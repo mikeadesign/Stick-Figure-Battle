@@ -24,7 +24,7 @@ const hover = (f, height) => { f.pos.y = f.match.terrain.heightAt(f.pos.x, f.pos
 
 test('both bombs have the numbers in docs/design.md', () => {
   expect(BOUNCING_BOMB).toMatchObject({ cooldown: 8, skips: [3, 4, 5], distance: 2.5, fuse: 0.3, hole: { radius: 2.5, duration: 1.5, hit: { dmg: 14 } } });
-  expect(CHASING_BOMB).toMatchObject({ cooldown: 5, range: 14, time: 3, speed: 6.3, hit: { dmg: 8 } });
+  expect(CHASING_BOMB).toMatchObject({ cooldown: 6, range: 14, time: 3, speed: 6.3, hit: { dmg: 8 } });
   const slowest = Math.min(...CHARACTERS.map((c) => c.speed));
   expect(CHASING_BOMB.speed).toBeLessThan(slowest);
 });

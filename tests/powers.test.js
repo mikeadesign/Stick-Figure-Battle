@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import * as THREE from 'three';
 import { arena, distance, place, press, run, withRandom } from './helpers.js';
-import { FIREBALL, SMASH_STRONG_CHANCE, SMASH_WARNING, THUNDER_CLAP } from '../src/game/characters.js';
+import { FIREBALL, FLAME_ROCKET, SMASH_STRONG_CHANCE, SMASH_WARNING, THUNDER_CLAP } from '../src/game/characters.js';
 import { AI } from '../src/game/ai.js';
 
 const RIGHT = Math.PI / 2; // facing +X
@@ -178,7 +178,7 @@ describe('Swing Shield', () => {
   // Ground powers go through it, also straight from the front.
   test.each([
     ['Backflip Quake', 'chain', 'p1', 3, 7],
-    ['Thunder Clap', 'zip', 'p2', 3, 12],
+    ['Thunder Clap', 'zip', 'p2', 3, 14],
     ['the Fireball crack', 'blaze', 'p1', 2, 14],
     ['the Fireball burst', 'blaze', 'p1', -2, 7],
   ])('does not block %s', (name, who, button, from, damage) => {
@@ -237,11 +237,11 @@ describe('Thunder Clap', () => {
   }
 
   test('has the numbers in docs/design.md', () => {
-    expect(THUNDER_CLAP).toMatchObject({ cooldown: 8, length: 14, width: 1.2, windup: 0.4, speed: 28, hit: { dmg: 12 } });
+    expect(THUNDER_CLAP).toMatchObject({ cooldown: 8, length: 14, width: 1.2, windup: 0.4, speed: 28, hit: { dmg: 14 } });
   });
 
   test('hits only enemies standing on its line', () => {
-    expect([clap(1.5, 0), clap(7, 0.5), clap(13.5, 0)]).toEqual([12, 12, 12]);
+    expect([clap(1.5, 0), clap(7, 0.5), clap(13.5, 0)]).toEqual([14, 14, 14]);
     expect([clap(7, 0.8), clap(7, -0.8), clap(14.6, 0), clap(-1.5, 0)]).toEqual([0, 0, 0, 0]);
   });
 
@@ -358,14 +358,18 @@ describe('Fireball', () => {
   });
 });
 
-test('Flame Rocket flies 17 m and can be thrown every 5 seconds', () => {
-  const { m, blaze, zip } = arena();
-  expect(blaze.def.powers[1].cd).toBe(5);
-  place(blaze, -9, 0, RIGHT);
-  place(zip, 6, 0);
-  press(blaze, 'p2');
-  run(m, 2);
-  expect(zip.damage).toBe(9);
+test('Flame Rocket flies 13 m and can be thrown every 7 seconds', () => {
+  expect(FLAME_ROCKET).toMatchObject({ cooldown: 7, range: 13, hit: { dmg: 9 } });
+  const shoot = (x) => {
+    const { m, blaze, zip } = arena();
+    expect(blaze.def.powers[1].cd).toBe(7);
+    place(blaze, -9, 0, RIGHT);
+    place(zip, -9 + x, 0);
+    press(blaze, 'p2');
+    run(m, 2);
+    return zip.damage;
+  };
+  expect([shoot(12), shoot(15)]).toEqual([9, 0]);
 });
 
 describe('computer fighters and the ground', () => {
