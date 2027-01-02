@@ -8,6 +8,7 @@ import { ChasingBomb, SkippingBomb } from './bombs.js';
 import { Crack, Scorch } from './ground.js';
 import { Bite, HeadSlam } from './mystery.js';
 import { Stretch } from '../fx/stretch.js';
+import { Cloak, makeHood } from '../fx/cloak.js';
 import { freeObject, shared } from '../util/free.js';
 void getGlowTex;
 
@@ -861,7 +862,7 @@ function mouthTex() {
   return _mouthTex;
 }
 
-// Egg shaped head, a mouth full of teeth, and a hood where his eyes would be.
+// Egg shaped green head, a mouth full of teeth, no eyes, and a hooded cloak.
 function mysteryLook(rig) {
   for (const o of [...rig.eyes, ...rig.brows, rig.xEyes]) { rig.face.remove(o); freeObject(o); }
   rig.eyes = []; rig.brows = [];
@@ -880,26 +881,17 @@ function mysteryLook(rig) {
   const mouth = egg(new THREE.SphereGeometry(0.308, 24, 16, Math.PI / 2 - wide / 2, wide, 1.85 - tall / 2, tall));
   rig.face.add(new THREE.Mesh(mouth, new THREE.MeshBasicMaterial({ map: mouthTex(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false })));
 
-  const dome = (r) => { const g = egg(new THREE.SphereGeometry(r, 28, 14, 0, Math.PI * 2, 0, 1.22)); g.scale(1, 1.1, 1); return g; };
-  const cloth = new THREE.MeshStandardMaterial({ color: '#4b5347', roughness: 0.9, side: THREE.DoubleSide });
-  const ink = new THREE.MeshBasicMaterial({ color: '#141418' });
-  const hood = new THREE.Group();
-  hood.add(new THREE.Mesh(dome(0.345), cloth), new THREE.Mesh(dome(0.385), new THREE.MeshBasicMaterial({ color: '#141418', side: THREE.BackSide })));
-  const r = 0.345 * Math.sin(1.22) * 1.0, rimY = (0.345 * Math.cos(1.22) * 1.28 + 0.07) * 1.1;
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.024, 6, 36), ink);
-  rim.rotation.x = Math.PI / 2; rim.position.y = rimY;
-  hood.add(rim);
-  // the two points that stick out at the sides
-  for (const s of [-1, 1]) {
-    const point = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.2, 6), ink);
-    point.position.set(s * (r + 0.05), rimY + 0.07, 0); point.rotation.z = -s * 0.55;
-    hood.add(point);
-  }
-  rig.face.add(hood);
+  rig.headMesh.material = rig.headMesh.material.clone(); // his own green skin
+  rig.headMesh.material.uniforms.uBase.value.set('#d3ecb0');
+  rig.headMesh.material.uniforms.uShade.value.set('#a9c985');
+  rig.hood = makeHood();
+  rig.face.add(rig.hood);
   rig.levelFace = true; // an egg can't tip its face up without the mouth sinking in
 
   for (const part of rig.parts.arms) part.scale.set(1, MYSTERY.armReach, 1);
   for (const part of rig.parts.legs) part.scale.set(1.1, MYSTERY.legReach, 1.1);
+  rig.scarf.mesh.visible = false; // its tails would poke through the cloak
+  rig.cloak = rig.addTrail(new Cloak());
   rig.stretch = rig.addTrail(new Stretch());
 }
 

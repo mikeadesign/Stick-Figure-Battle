@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { Vector3 } from 'three';
 import { arena, makeStage, place, press, run } from './helpers.js';
 import { CHARACTERS, HEAD_SLAM, SNIFF_BITE } from '../src/game/characters.js';
 import { Match, shuffledFighters } from '../src/game/match.js';
@@ -38,6 +39,31 @@ test('his card gives no name and calls him unknown', () => {
 test('both powers have the numbers in docs/design.md', () => {
   expect(HEAD_SLAM).toMatchObject({ cooldown: 8, length: 5.5, width: 2.4, windup: 0.5, grab: { reach: 4.5, width: 5, time: 0.25 }, hit: { dmg: 14 } });
   expect(SNIFF_BITE).toMatchObject({ cooldown: 4, range: 7.5, warning: 0.5, lock: 0.15, speed: 40, hit: { dmg: 10 } });
+});
+
+test.each(['p1', 'p2'])('his hood goes with his head and his cloak stays on his shoulders during %s', (power) => {
+  const a = setup();
+  place(a.zip, -1, 0, -RIGHT);
+  press(a.mystery, power);
+  const { rig } = a.mystery, neck = new Vector3(), head = new Vector3(), hood = new Vector3(), top = new Vector3();
+  let farthest = 0;
+  for (let i = 0; i < 90; i++) {
+    run(a.m, 1 / 60);
+    rig.root.updateMatrixWorld(true);
+    rig.spine.getWorldPosition(neck);
+    rig.headMesh.getWorldPosition(head);
+    rig.hood.getWorldPosition(hood);
+    top.fromBufferAttribute(rig.cloak.geo.attributes.position, 12);
+    expect(hood.distanceTo(head)).toBeLessThan(0.3);
+    expect(top.distanceTo(neck)).toBeLessThan(1);
+    farthest = Math.max(farthest, head.distanceTo(top));
+  }
+  expect(farthest).toBeGreaterThan(2);
+});
+
+test('his hood and cloak are solid cloth', () => {
+  const { rig } = setup().mystery;
+  for (const cloth of [rig.hood, rig.cloak.object]) cloth.traverse((o) => { if (o.material) expect(o.material).toMatchObject({ transparent: false, opacity: 1 }); });
 });
 
 describe('Head Slam', () => {

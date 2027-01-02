@@ -1,7 +1,8 @@
 // Close ups of the mystery fighter's look and both of his powers. Run it with
 // shots.py while the dev server is up. This size is a phone held sideways:
 //   mkdir -p shots && python3 tools/shots.py shots/mystery 740 360 tools/mystery.js 'http://localhost:5173/?test=1&q=low&touch'
-// Shots, in order: standing from the front and the side, running, Head Slam going
+// Shots, in order: standing from the front and the side, running, jumping,
+// from behind, and next to the Reaper, Head Slam going
 // up, coming over, landing, dragging, and after, a jump over it, then Sniff Bite
 // smelling, aim locked, striking, and biting, and the bite stopped by Swing Shield.
 (() => {
@@ -26,6 +27,9 @@
   reset(); f.yaw = f.targetYaw = 0.3; step(50); snap(-3, 6.5, 0, 0.8);
   f.yaw = f.targetYaw = RIGHT; step(40); snap(-3, 6.5, 0.2, 0.8);
   G.step(20, 1 / 60, () => ({ mx: 1 })); snap(f.pos.x, 6.5, 0.2, 0.8);
+  reset(); step(20, { mx: 1 }); G.step(16, 1 / 60, (i) => ({ mx: 1, jump: i === 0 })); snap(f.pos.x, 6.5, 0.2, 0.8);
+  reset(); f.yaw = f.targetYaw = 2.6; step(40); snap(-3, 6.5, 0, 0.8);
+  reset(); f.yaw = f.targetYaw = 0.3; face(r, -1, 1, 0.3); step(50); snap(-2, 7.5, 0, 0.8);
 
   reset(); face(z, 0.4, 2.6); face(r, 1.2, 0.9);
   step(1, { p1: true }); f.yaw = f.targetYaw = RIGHT;

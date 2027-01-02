@@ -82,10 +82,15 @@ unwinds and shoots from his body to the target in a straight line, for a tap and
 chain also shows the Chain Slam cooldown: it lies loose around his legs, winds back up from
 the chest down, and is only fully wrapped when Chain Slam is ready.
 
-The mystery fighter's look: an egg shaped head with a wide mouth of jagged teeth and no eyes, a
-hood on top with a small point at each side, a thin dark body, long legs, and very long arms
-that reach out in front of him. His neck and arms stretch for his powers and snap back
-afterward. In Head Slam the head goes up and over in an arc, and in Sniff Bite it goes out in a
+The mystery fighter's look: an egg shaped green head with a wide mouth of jagged teeth and no
+eyes, a hooded cloak, a thin dark body, long legs, and very long arms that reach out in front
+of him. The hood is soft cloth with a deep opening that never covers his face or teeth. The
+cloak hangs from his shoulders over his back and sides, sways when he stands, and trails when
+he runs or jumps. It is solid charcoal cloth with a slight green tint at the plain edges. It
+never glows, shows through, or splits into tentacles, so he can't be mistaken for the Reaper.
+It ends above his knees and stays open in front, so his arms and legs are easy to see. His neck
+and arms stretch for his powers and snap back afterward. The hood goes with his head and the
+cloak stays on his shoulders, so the stretched neck shows between them. In Head Slam the head goes up and over in an arc, and in Sniff Bite it goes out in a
 flat straight line, so the two are easy to tell apart.
 
 Ground Smash (Reaper): the scythe slams down and the ground opens in a ring around him
