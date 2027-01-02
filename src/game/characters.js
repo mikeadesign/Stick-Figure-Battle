@@ -31,7 +31,7 @@ const windupKeys = (name, drawn, windup) => ACTIONS[name].map(([t, pose]) => [t 
 // Distances in meters, times in seconds, damage in percent.
 export const THUNDER_CLAP = {
   cooldown: 8, length: 14, width: 1.2, windup: 0.4, speed: 28,
-  hit: { dmg: 12, kb: 7.5, up: 0.45, color: '#bff4ff' },
+  hit: { dmg: 14, kb: 7.5, up: 0.45, color: '#bff4ff' },
   colors: ['#8feaff', '#2f7bff'], split: 0.3,
 };
 
@@ -47,13 +47,19 @@ export const FIREBALL = {
   scorch: { radius: 3.4, duration: 4, every: 0.5, dmg: 2 },
 };
 
+// ============================================================ Flame Rocket tuning
+export const FLAME_ROCKET = {
+  cooldown: 7, range: 13, speed: 17,
+  hit: { dmg: 9, kb: 7.5, up: 0.4, radius: 0.75 },
+};
+
 // ============================================================ Bomby tuning
 export const BOUNCING_BOMB = {
   cooldown: 8, skips: [3, 4, 5], distance: 2.5, speed: 13, fuse: 0.3,
   hole: { radius: 2.5, duration: 1.5, hit: { dmg: 14, kb: 9.5, up: 0.7, color: '#ff8a30' } },
 };
 export const CHASING_BOMB = {
-  cooldown: 5, range: 14, time: 3, speed: 6.3, turn: 7,
+  cooldown: 6, range: 14, time: 3, speed: 6.3, turn: 7,
   hit: { dmg: 8, kb: 6.5, up: 0.45, radius: 0.6 },
 };
 
@@ -612,17 +618,17 @@ const BLAZE = {
       },
     },
     {
-      name: 'Flame Rocket', key: 'rocket', cd: 5,
+      name: 'Flame Rocket', key: 'rocket', cd: FLAME_ROCKET.cooldown,
       desc: 'Throw a flaming rocket straight ahead.',
       use(f, m) {
         f.cooldowns[1] = this.cd;
-        const tgt = nearestEnemy(f, 16, 0.6);
+        const tgt = nearestEnemy(f, FLAME_ROCKET.range - 1, 0.6);
         if (tgt) f.yaw = f.targetYaw = Math.atan2(tgt.pos.x - f.pos.x, tgt.pos.z - f.pos.z);
         f.startAction('throwR', {
           events: [[0.22, () => {
             const p = f.jointWorld('rHand');
-            const dir = f.forward().multiplyScalar(17);
-            m.addProjectile(new FlameRocket(m.fx, p, dir, f, { range: 17 }), { dmg: 9, kb: 7.5, up: 0.4, radius: 0.75 });
+            const dir = f.forward().multiplyScalar(FLAME_ROCKET.speed);
+            m.addProjectile(new FlameRocket(m.fx, p, dir, f, { range: FLAME_ROCKET.range }), { ...FLAME_ROCKET.hit });
             m.sfx('rocket', p);
           }]],
         });
@@ -660,9 +666,10 @@ function boltBand(rig) {
   rig.head.add(band);
 }
 
+export const DASH_LENGTH = 7;
 const ZIP = {
   id: 'zip', name: 'Zip', title: 'Fastest stick on the island',
-  color: '#ffd21f', scarfColor2: '#16c7c7', speed: 8.6, weight: 0.88, jump: 11.2, dmg: 3.8, scale: 0.98,
+  color: '#ffd21f', scarfColor2: '#16c7c7', speed: 8.6, weight: 0.95, jump: 11.2, dmg: 3.8, scale: 0.98,
   attackStyle: 'fists', idle: 'zip', flipDir: 1,
   blurb: 'Zips through enemies with a lightning dash and claps so hard that the ground splits open.',
   powers: [
@@ -675,12 +682,14 @@ const ZIP = {
         if (tgt) f.yaw = f.targetYaw = Math.atan2(tgt.pos.x - f.pos.x, tgt.pos.z - f.pos.z);
         const start = f.pos.clone();
         const dir = f.forward();
-        let dist = 7;
-        for (let d = 0.5; d <= 7; d += 0.25) {
+        // Stop at the water's edge. Starting over the water, go as far as the land on
+        // the other side, and with none in reach stay put, still in the air.
+        let dist = 0, dry = m.terrain.isLand(start.x, start.z, 0.35);
+        for (let d = 0.25; d <= DASH_LENGTH; d += 0.25) {
           const p = start.clone().addScaledVector(dir, d);
-          if (!m.terrain.isLand(p.x, p.z, 0.35)) { dist = d - 0.5; break; }
+          if (m.terrain.isLand(p.x, p.z, 0.35)) { dry = true; dist = d; } else if (dry) { dist = Math.max(0, dist - 0.25); break; }
         }
-        const end = start.clone().addScaledVector(dir, Math.max(0, dist));
+        const end = start.clone().addScaledVector(dir, dist);
         m.sfx('zap', f.pos);
         const hitSet = new Set();
         f.startAction('dash', {
@@ -690,7 +699,8 @@ const ZIP = {
             const prev = ff.pos.clone();
             ff.pos.x = start.x + (end.x - start.x) * k;
             ff.pos.z = start.z + (end.z - start.z) * k;
-            ff.pos.y = m.terrain.heightAt(ff.pos.x, ff.pos.z);
+            // above the waves on the way back to land, or he would sink halfway
+            if (dist > 0) ff.pos.y = Math.max(m.terrain.heightAt(ff.pos.x, ff.pos.z), m.terrain.water + 0.2);
             ff.vel.set(0, 0, 0);
             if (k < 1) {
               m.fx.add(new Lightning(m.fx, prev.clone().setY(prev.y + 1), ff.pos.clone().setY(ff.pos.y + 1), { width: 0.34, dur: 0.3, jag: 0.6 }));
@@ -709,7 +719,7 @@ const ZIP = {
                 if (ff.state === 'hitstun') {
                   // blocked: stop in front of the shield, however far this frame carried him
                   ff.pos.copy(start).addScaledVector(dir, Math.max(0, along - 0.8));
-                  ff.pos.y = m.terrain.heightAt(ff.pos.x, ff.pos.z);
+                  ff.pos.y = Math.max(m.terrain.heightAt(ff.pos.x, ff.pos.z), m.terrain.water + 0.2);
                 }
               }
             }
@@ -790,7 +800,7 @@ function bombyLook(rig) {
 
 const BOMBY = {
   id: 'bomby', name: 'Bomby', title: 'Short fuse, big boom',
-  color: '#14c4a2', scarfColor2: '#17171c', speed: 7.0, weight: 1.0, jump: 10.6, dmg: 4.2, scale: 1.0,
+  color: '#14c4a2', scarfColor2: '#17171c', speed: 7.0, weight: 0.95, jump: 10.6, dmg: 4.2, scale: 1.0,
   attackStyle: 'fists', idle: 'bomby', flipDir: 1,
   armReach: 1.22, legReach: 1.12, // long limbs, and his punches and kicks reach as far
   headroom: 0.75, // the fuse and flame stand this far above his head
@@ -898,7 +908,7 @@ function mysteryLook(rig) {
 const MYSTERY = {
   // Nobody knows his name. Once he has one, change these two and it shows everywhere.
   id: 'mystery', name: '???', title: 'Unknown. No one knows his name.',
-  color: '#7ac72e', scarfColor2: '#24331a', speed: 7.0, weight: 1.0, jump: 10.6, dmg: 4.2, scale: 0.98, thin: true,
+  color: '#7ac72e', scarfColor2: '#24331a', speed: 7.0, weight: 1.08, jump: 10.6, dmg: 4.2, scale: 0.98, thin: true,
   attackStyle: 'fists', idle: 'mystery', flipDir: 1,
   armReach: 1.55, legReach: 1.35, // long limbs, and his punches and kicks reach as far
   headroom: 0.65,

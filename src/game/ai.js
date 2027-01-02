@@ -2,7 +2,7 @@
 // water, use their powers when the situation fits and make mistakes at a
 // rate that depends on difficulty.
 
-import { BOUNCING_BOMB, CHASING_BOMB, FIREBALL, HEAD_SLAM, SMASH_HOLE_RADIUS, SNIFF_BITE, THUNDER_CLAP, strongSmashWarning } from './characters.js';
+import { BOUNCING_BOMB, CHASING_BOMB, DASH_LENGTH, FIREBALL, FLAME_ROCKET, HEAD_SLAM, SMASH_HOLE_RADIUS, SNIFF_BITE, THUNDER_CLAP, strongSmashWarning } from './characters.js';
 
 // smashNotice is the chance to react to a strong Ground Smash warning or to a
 // crack, a skipping bomb, or a bite coming this way, and smashReact is about how many seconds that takes.
@@ -17,6 +17,9 @@ const SMASH_SAFE_RADIUS = SMASH_HOLE_RADIUS + 0.6;
 
 // how far to stay from the edge of a crack or of burning ground
 const GROUND_MARGIN = 0.35;
+
+// seconds before a power is ready again that Zip turns around and comes back
+const ZIP_RETURN = 0.6;
 
 // distance from p to the straight line between a and b, on the ground
 function distToPath(p, a, b) {
@@ -116,7 +119,11 @@ export class AI {
       const nx = dx / d, nz = dz / d;
       const want = this.preferredRange();
       if (d > want + 0.4) { gx = nx; gz = nz; }
-      else if (d < want - 0.6) { gx = -nx; gz = -nz; }
+      else if (d < want - 0.6) {
+        gx = -nx; gz = -nz;
+        // Zip runs far enough to end up in the sea, so he bends back toward the middle
+        if (f.def.id === 'zip') { gx -= f.pos.x * 0.12; gz -= f.pos.z * 0.12; }
+      }
       // circle a little so fights don't look robotic
       gx += -nz * this.strafe * 0.35; gz += nx * this.strafe * 0.35;
       if (Math.random() < 0.1) this.strafe *= -1;
@@ -318,6 +325,12 @@ export class AI {
     return !!dodge && dodge.wait <= 0 && distToPath(dodge.center, this.f.pos, p) < SMASH_SAFE_RADIUS;
   }
 
+  // Is the ground already cracking open on the way to p?
+  smashAhead(p) {
+    const f = this.f;
+    return this.m.fighters.some((o) => o !== f && o.data.smash && !this.m.allies(f, o) && distToPath(o.data.smash.pos, f.pos, p) < SMASH_SAFE_RADIUS);
+  }
+
   // a teammate stuck in chains, close enough to reach in time
   canFree(o) {
     const f = this.f;
@@ -339,6 +352,8 @@ export class AI {
     const id = this.f.def.id;
     if (id === 'blaze' && this.f.cooldowns[0] <= 0) return 2;
     if (id === 'blaze' && this.f.cooldowns[1] <= 0) return 6;
+    // Zip strikes, runs out of reach, and comes back once a power is nearly ready
+    if (id === 'zip') return Math.min(...this.f.cooldowns) > ZIP_RETURN ? 6.5 : 5.5;
     if (id === 'bomby' && this.f.cooldowns[0] <= 0) return 8;
     if (id === 'bomby' && this.f.cooldowns[1] <= 0) return 5;
     if (id === 'mystery' && this.f.cooldowns[0] <= 0) return 3;
@@ -373,12 +388,14 @@ export class AI {
     }
     if (id === 'blaze') {
       if (f.cooldowns[0] <= 0 && enemiesNear(FIREBALL.burst.radius - 0.4) >= 1 && usePower()) { it.p1 = true; return; }
-      if (f.cooldowns[1] <= 0 && d > 2.5 && d < 15 && usePower()) { it.p2 = true; return; }
+      if (f.cooldowns[1] <= 0 && d > 2.5 && d < FLAME_ROCKET.range - 2 && usePower()) { it.p2 = true; return; }
     }
     if (id === 'zip') {
       // the clap needs someone in line, on the ground
-      if (f.cooldowns[1] <= 0 && facing && tg.onGround && d < THUNDER_CLAP.length - 2 && usePower() && Math.random() < 0.6) { it.p2 = true; return; }
-      if (f.cooldowns[0] <= 0 && d > 2 && d < 7 && usePower() && Math.random() < 0.6) { it.p1 = true; return; }
+      if (f.cooldowns[1] <= 0 && facing && tg.onGround && d < THUNDER_CLAP.length - 2 && usePower()) { it.p2 = true; return; }
+      if (f.cooldowns[0] <= 0 && facing && d > 2 && d < DASH_LENGTH && !this.smashAhead(tg.pos) && usePower()) { it.p1 = true; return; }
+      // coming back from running away: turn around before striking
+      if (!facing && Math.min(...f.cooldowns) <= 0) { this.aimAt = tg; return; }
     }
     if (id === 'bomby') {
       const reach = BOUNCING_BOMB.skips.map((n) => n * BOUNCING_BOMB.distance), r = BOUNCING_BOMB.hole.radius;

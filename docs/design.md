@@ -138,11 +138,13 @@ hit frees them. After escaping, a fighter can't be trapped again for 3 seconds.
 Thunder Clap (Zip): he claps, and 0.4 seconds later a thin crack shoots through the ground
 straight ahead, in the direction he faces. It is 14 m long and 1.2 m wide, takes half a
 second to run its full length, and stops at the water. Enemies standing on that line as it
-goes by take 12 percent damage. Fighters in the air are safe, and so is anyone who steps on
+goes by take 14 percent damage. Fighters in the air are safe, and so is anyone who steps on
 it afterward. A hit before the clap lands stops it. Cooldown 8 seconds.
 
 Lightning Dash (Zip): he zaps up to 7 m forward and shocks anyone in the way for 8 percent.
-Cooldown 3.2 seconds.
+Cooldown 3.2 seconds. The dash never takes him into the sea. It stops at the water's edge, and if
+he starts it in the air over the water it carries him to land, or leaves him in the air if none
+is in reach. The length is `DASH_LENGTH` in `src/game/characters.js`.
 
 Fireball (Blaze): after 0.4 seconds fire bursts out around him. Every enemy within 3.4 m
 takes 7 percent damage, in the air too. At the same moment a short, wide crack opens right
@@ -153,8 +155,8 @@ percent every half second until it fades or they leave. It doesn't knock them ar
 break chains, and fighters in the air don't take it. A hit before the burst stops all of
 it. Cooldown 8 seconds.
 
-Flame Rocket (Blaze): a rocket thrown straight ahead. It flies up to 17 m and does 9
-percent damage. Cooldown 5 seconds.
+Flame Rocket (Blaze): a rocket thrown straight ahead. It flies up to 13 m and does 9
+percent damage. Cooldown 7 seconds. The numbers are `FLAME_ROCKET` in `src/game/characters.js`.
 
 Neither Thunder Clap nor Fireball hurts teammates, the burning ground included. Their
 numbers are `THUNDER_CLAP` and `FIREBALL` in `src/game/characters.js`.
@@ -175,7 +177,7 @@ that fighter for 3 seconds and then fizzles out without hurting anyone. It flies
 second, a little slower than the slowest fighter runs, so anyone can outrun it. It does 8
 percent to the first enemy it touches, even one it wasn't chasing. It pops harmlessly on
 trees and rocks and sinks in the water. With no enemy in range it flies straight ahead.
-Cooldown 5 seconds.
+Cooldown 6 seconds.
 
 Neither bomb hurts teammates, and Chasing Bomb never picks one and flies through them. The
 numbers are `BOUNCING_BOMB` and `CHASING_BOMB` in `src/game/characters.js`.
@@ -207,6 +209,31 @@ and walk around it instead of through it. They notice Bomby's skipping bomb just
 get out of its path, and stay out of the open hole. They notice a coming Head Slam at the same
 rates and step aside or jump, and one with a scent trail on it notices at those rates too and runs
 sideways out of the bite's line.
+
+Computer fighters use every power as soon as it is ready and the moment fits, on the same odds:
+35 percent of the time on Easy, 60 on Normal, and 85 on Hard, each time they make a decision.
+Two are different: Sniff Bite has 60 percent of those odds, and Swing Shield goes up in answer to
+an attack. A computer Zip strikes from about 5.5 m
+away, runs out of reach while both of his powers recharge, and comes back 0.6 seconds before one
+is ready. He doesn't dash across ground that a Ground Smash is opening.
+
+## Balance
+
+A player should be able to win with any fighter. The goal is that each one wins 20 to 30 percent
+of matches between computer fighters, where an even share is 25. In Teams each of the two winners
+counts as half a win, so an even share is 25 there too. Count at least 600 matches, spread evenly
+over Easy, Normal, and Hard, Free for all and Teams, and every mix of four fighters, because
+smaller runs move by several percent on luck alone.
+
+A heavier fighter is knocked back less. Weights: Chain Flip 1.05, the mystery fighter 1.08, Blaze
+1.0, Zip 0.95, Bomby 0.95, and Reaper 0.85. Each is the `weight` field in
+`src/game/characters.js`.
+
+Measured on January 2, 2027, over 1,440 matches: Blaze 28, Reaper 28, Zip 27, the mystery fighter
+23, Chain Flip 22, and Bomby 22. The difficulty still matters a lot for two of them. The Reaper
+wins 46 percent on Easy and 14 on Hard, because fighters on Easy rarely get out of his Ground
+Smash. Zip is the other way around, 9 percent on Easy and 47 on Hard, because hitting and running
+takes quick reactions.
 
 ## Backlog, in order
 
