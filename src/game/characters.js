@@ -6,6 +6,8 @@ import { BodyChain, SlamChain } from '../fx/bodyChain.js';
 import { ACTIONS, ball, lerpPose } from './poses.js';
 import { ChasingBomb, SkippingBomb } from './bombs.js';
 import { Crack, Scorch } from './ground.js';
+import { Bite, HeadSlam } from './mystery.js';
+import { Stretch } from '../fx/stretch.js';
 import { freeObject, shared } from '../util/free.js';
 void getGlowTex;
 
@@ -52,6 +54,20 @@ export const BOUNCING_BOMB = {
 export const CHASING_BOMB = {
   cooldown: 5, range: 14, time: 3, speed: 6.3, turn: 7,
   hit: { dmg: 8, kb: 6.5, up: 0.45, radius: 0.6 },
+};
+
+// ============================================================ the mystery fighter tuning
+// Head Slam's arms grab in a wider strip than the hole, but not as far out. `time` is
+// how long the drag takes. Sniff Bite locks its aim `lock` seconds before the strike.
+export const HEAD_SLAM = {
+  cooldown: 8, length: 5.5, width: 2.4, windup: 0.5,
+  grab: { reach: 4.5, width: 5, time: 0.25 },
+  hit: { dmg: 14, kb: 9.5, up: 0.6, color: '#c8ff8a' },
+  colors: ['#050406', '#6fae2e'], split: 0.7,
+};
+export const SNIFF_BITE = {
+  cooldown: 4, range: 7.5, warning: 0.5, lock: 0.15, speed: 40,
+  hit: { dmg: 10, kb: 8, up: 0.4, radius: 0.5, color: '#ffffff' },
 };
 
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -821,5 +837,120 @@ const BOMBY = {
   accessory: bombyLook,
 };
 
-export const CHARACTERS = [REAPER, CHAIN, BLAZE, ZIP, BOMBY];
+// ============================================================ THE MYSTERY FIGHTER
+// The mouth from the drawing: no lips, only jagged teeth from the top and bottom.
+let _mouthTex = null;
+function mouthTex() {
+  if (_mouthTex) return _mouthTex;
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 192;
+  const ctx = cv.getContext('2d');
+  ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = '#141418';
+  const mouth = () => { ctx.beginPath(); ctx.ellipse(128, 96, 118, 84, 0, 0, Math.PI * 2); };
+  mouth(); ctx.fillStyle = '#3a0d16'; ctx.fill();
+  ctx.save(); mouth(); ctx.clip();
+  ctx.fillStyle = '#fffdf4'; ctx.lineWidth = 9;
+  for (const [edge, pts] of [[-20, [[0, 70], [22, 30], [52, 88], [84, 26], [118, 92], [150, 28], [184, 90], [214, 30], [256, 72]]], [212, [[0, 120], [34, 162], [62, 112], [96, 164], [132, 108], [166, 164], [198, 112], [226, 160], [256, 122]]]]) {
+    ctx.beginPath(); ctx.moveTo(-10, edge);
+    for (const [x, y] of pts) ctx.lineTo(x, y);
+    ctx.lineTo(266, edge); ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  ctx.restore();
+  mouth(); ctx.lineWidth = 11; ctx.stroke();
+  _mouthTex = shared(new THREE.CanvasTexture(cv));
+  _mouthTex.colorSpace = THREE.SRGBColorSpace;
+  return _mouthTex;
+}
+
+// Egg shaped head, a mouth full of teeth, and a hood where his eyes would be.
+function mysteryLook(rig) {
+  for (const o of [...rig.eyes, ...rig.brows, rig.xEyes]) { rig.face.remove(o); freeObject(o); }
+  rig.eyes = []; rig.brows = [];
+  // tall, and a little narrower at the chin
+  const egg = (geo) => {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const y = p.getY(i), w = 0.95 + 0.35 * Math.max(-0.3, Math.min(0.3, y));
+      p.setXYZ(i, p.getX(i) * w, y * 1.28 + 0.07, p.getZ(i) * w);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+  egg(rig.headMesh.geometry); // the outlines share it
+  const wide = 2.1, tall = 1.25;
+  const mouth = egg(new THREE.SphereGeometry(0.308, 24, 16, Math.PI / 2 - wide / 2, wide, 1.85 - tall / 2, tall));
+  rig.face.add(new THREE.Mesh(mouth, new THREE.MeshBasicMaterial({ map: mouthTex(), transparent: true, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false })));
+
+  const dome = (r) => { const g = egg(new THREE.SphereGeometry(r, 28, 14, 0, Math.PI * 2, 0, 1.22)); g.scale(1, 1.1, 1); return g; };
+  const cloth = new THREE.MeshStandardMaterial({ color: '#4b5347', roughness: 0.9, side: THREE.DoubleSide });
+  const ink = new THREE.MeshBasicMaterial({ color: '#141418' });
+  const hood = new THREE.Group();
+  hood.add(new THREE.Mesh(dome(0.345), cloth), new THREE.Mesh(dome(0.385), new THREE.MeshBasicMaterial({ color: '#141418', side: THREE.BackSide })));
+  const r = 0.345 * Math.sin(1.22) * 1.0, rimY = (0.345 * Math.cos(1.22) * 1.28 + 0.07) * 1.1;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.024, 6, 36), ink);
+  rim.rotation.x = Math.PI / 2; rim.position.y = rimY;
+  hood.add(rim);
+  // the two points that stick out at the sides
+  for (const s of [-1, 1]) {
+    const point = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.2, 6), ink);
+    point.position.set(s * (r + 0.05), rimY + 0.07, 0); point.rotation.z = -s * 0.55;
+    hood.add(point);
+  }
+  rig.face.add(hood);
+  rig.levelFace = true; // an egg can't tip its face up without the mouth sinking in
+
+  for (const part of rig.parts.arms) part.scale.set(1, MYSTERY.armReach, 1);
+  for (const part of rig.parts.legs) part.scale.set(1.1, MYSTERY.legReach, 1.1);
+  rig.stretch = rig.addTrail(new Stretch());
+}
+
+const MYSTERY = {
+  // Nobody knows his name. Once he has one, change these two and it shows everywhere.
+  id: 'mystery', name: '???', title: 'Unknown. No one knows his name.',
+  color: '#7ac72e', scarfColor2: '#24331a', speed: 7.0, weight: 1.0, jump: 10.6, dmg: 4.2, scale: 0.98, thin: true,
+  attackStyle: 'fists', idle: 'mystery', flipDir: 1,
+  armReach: 1.55, legReach: 1.35, // long limbs, and his punches and kicks reach as far
+  headroom: 0.65,
+  blurb: 'Slams his head into the ground and drags you in. He can smell you, and he bites.',
+  powers: [
+    {
+      name: 'Head Slam', key: 'headslam', cd: HEAD_SLAM.cooldown,
+      desc: 'His head arcs up high and smashes a hole in the ground, and his arms drag enemies into it. Jump!',
+      use(f, m) {
+        if (!f.onGround) return;
+        f.cooldowns[0] = this.cd;
+        const tgt = nearestEnemy(f, HEAD_SLAM.length, 1.2);
+        if (tgt) f.yaw = f.targetYaw = Math.atan2(tgt.pos.x - f.pos.x, tgt.pos.z - f.pos.z);
+        f.vel.x = 0; f.vel.z = 0;
+        m.sfx('charge', f.pos, 0.8);
+        const action = f.startAction('headSlam', { keys: windupKeys('headSlam', 0.55, HEAD_SLAM.windup), onEnd: letGo });
+        m.cracks.push(new HeadSlam(f, action, HEAD_SLAM, (c) => {
+          m.shake(0.6, 0.4);
+          m.sfx('crack', f.pos);
+          m.sfx('thud', f.pos);
+          const p = c.spot(m, c.length * 0.6, 0, 0.3);
+          m.particles.dust(p, 16, 1.5, '#8d7b60');
+          m.fx.add(new ShockRing(m.fx, p, { radius: 2.4, color: '#dfffb0', duration: 0.35, width: 0.4, dust: false }));
+        }));
+      },
+    },
+    {
+      name: 'Sniff Bite', key: 'sniffbite', cd: SNIFF_BITE.cooldown,
+      desc: 'He smells the closest enemy. Then his neck shoots out like a snake and he bites!',
+      use(f, m) {
+        if (!f.onGround) return;
+        f.cooldowns[1] = this.cd;
+        const { range, warning, speed } = SNIFF_BITE;
+        f.yaw = f.targetYaw;
+        f.vel.x = 0; f.vel.z = 0;
+        m.sfx('sniff', f.pos);
+        const action = f.startAction('sniff', { keys: windupKeys('sniff', 0.6, warning), len: warning + range / speed + 0.25, onEnd: letGo });
+        m.bites.push(new Bite(m, f, action, nearestEnemy(f, range), SNIFF_BITE));
+      },
+    },
+  ],
+  accessory: mysteryLook,
+};
+const letGo = (f) => { if (f.rig.stretch) f.rig.stretch.release(); };
+
+export const CHARACTERS = [REAPER, CHAIN, BLAZE, ZIP, BOMBY, MYSTERY];
 export { attachScythe, dropScythe, nearestEnemy, randomLandSpot };

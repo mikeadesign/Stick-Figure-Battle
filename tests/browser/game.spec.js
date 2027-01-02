@@ -87,7 +87,7 @@ test('FIGHT can be reached on a 640 by 360 phone', async ({ page }) => {
 
 test('Bomby can be picked in Free for all and in Teams', async ({ page }) => {
   await page.goto('/?test=1&q=low');
-  await expect(page.locator('.card')).toHaveCount(5);
+  await expect(page.locator('.card')).toHaveCount(6);
   for (const mode of ['Free for all', 'Teams']) {
     if (mode === 'Teams') await page.goto('/?test=1&q=low');
     await page.locator('.card', { hasText: 'Bomby' }).click();
@@ -110,4 +110,37 @@ test('Bomby can be picked in Free for all and in Teams', async ({ page }) => {
     });
     expect(match).toEqual({ player: 'bomby', fighters: 4, teams: mode === 'Teams', used: ['chasing bomb', 'hole', 'skipping bomb'] });
   }
+});
+
+test('the mystery fighter can be picked, and both of his powers work', async ({ page }) => {
+  await page.goto('/?test=1&q=low');
+  const card = page.locator('.card', { hasText: '???' });
+  await expect(card).toContainText('Unknown');
+  await expect(card).toContainText('No one knows his name');
+  await card.click();
+  await page.getByRole('button', { name: 'FIGHT!' }).click();
+  await expect(page.locator('.hud-cards')).toContainText('???');
+  const match = await page.evaluate(() => {
+    const { match: m, step, stage } = window.__game;
+    const used = new Set(), f = m.player, o = m.fighters[1];
+    // the other two wait out of his reach, or he would smell them first
+    m.fighters.forEach((x, i) => { if (x !== f) x.ai = null; if (i > 1) x.pos.set(9, m.terrain.heightAt(9, 0), 0); });
+    m.colliders = [];
+    for (let i = 0; i < 60 * 10; i++) {
+      // keep one enemy in front of him
+      if (i % 240 === 0 || i % 240 === 120) {
+        f.pos.set(-3, m.terrain.heightAt(-3, 0), 0); f.yaw = f.targetYaw = Math.PI / 2;
+        o.pos.set(0, m.terrain.heightAt(0, 0), 0); o.vel.set(0, 0, 0); o.state = 'normal';
+      }
+      const was = o.damage;
+      step(1, 1 / 60, () => ({ p1: i % 240 === 0, p2: i % 240 === 120 }));
+      if (m.cracks.length) used.add('head slam');
+      if (m.bites.length) used.add('bite');
+      if (o.damage - was === 14) used.add('slam hit');
+      if (o.damage - was === 10) used.add('bite hit');
+      if (i % 20 === 0) stage.render();
+    }
+    return { player: f.def.id, fighters: new Set(m.fighters.map((x) => x.def.id)).size, used: [...used].sort() };
+  });
+  expect(match).toEqual({ player: 'mystery', fighters: 4, used: ['bite', 'bite hit', 'head slam', 'slam hit'] });
 });

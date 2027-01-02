@@ -2,10 +2,10 @@
 // water, use their powers when the situation fits and make mistakes at a
 // rate that depends on difficulty.
 
-import { BOUNCING_BOMB, CHASING_BOMB, FIREBALL, SMASH_HOLE_RADIUS, THUNDER_CLAP, strongSmashWarning } from './characters.js';
+import { BOUNCING_BOMB, CHASING_BOMB, FIREBALL, HEAD_SLAM, SMASH_HOLE_RADIUS, SNIFF_BITE, THUNDER_CLAP, strongSmashWarning } from './characters.js';
 
 // smashNotice is the chance to react to a strong Ground Smash warning or to a
-// crack or a skipping bomb coming this way, and smashReact is about how many seconds that takes.
+// crack, a skipping bomb, or a bite coming this way, and smashReact is about how many seconds that takes.
 const LEVELS = {
   easy: { react: 0.42, attackRate: 0.35, powerChance: 0.35, edgeCare: 0.7, block: 0.1, smashNotice: 0.1, smashReact: 0.4 },
   normal: { react: 0.24, attackRate: 0.6, powerChance: 0.6, edgeCare: 0.9, block: 0.35, smashNotice: 0.6, smashReact: 0.25 },
@@ -38,7 +38,7 @@ export class AI {
     this.retargetT = 0;
     this.smashSeen = null;  // the last strong smash this fighter made up its mind about
     this.smashDodge = null; // { by, wait, center, exit } while getting away from one
-    this.seen = new Map();  // seconds until this fighter reacts to each crack or bomb, Infinity if never
+    this.seen = new Map();  // seconds until this fighter reacts to each crack, bomb, or bite, Infinity if never
     this.aimAt = null;      // face this fighter for the throw being made
     this.scorchT = 0;       // how long this fighter has been standing on burning ground
   }
@@ -147,7 +147,8 @@ export class AI {
     return it;
   }
 
-  // Step out of a crack's path or jump over it, get away from a skipping bomb,
+  // Step out of a crack's path or jump over it, get away from a skipping bomb or
+  // from the mystery fighter's bite,
   // and keep off burning ground and out of the holes bombs leave.
   // This changes where the plan wanted to go, so it runs every frame.
   watchTheGround(it, dt) {
@@ -160,14 +161,18 @@ export class AI {
     if (running) return;
     if (scorch) this.leaveScorch(it, scorch, onFire);
 
-    const coming = [...m.cracks, ...m.bombs];
+    // only the one he smells knows a bite is coming
+    const coming = [...m.cracks, ...m.bombs, ...m.bites.filter((b) => b.target === f || this.seen.has(b))];
     for (const c of this.seen.keys()) if (!coming.includes(c)) this.seen.delete(c);
     for (const c of coming) {
       if (c.owner === f || m.allies(f, c.owner) || (c.passed && c.passed.has(f))) continue;
       if (!this.seen.has(c)) this.seen.set(c, Math.random() < this.L.smashNotice ? this.L.smashReact * (0.7 + Math.random() * 0.6) : Infinity);
       const wait = this.seen.get(c) - dt;
       this.seen.set(c, wait);
-      if (wait <= 0) (m.bombs.includes(c) ? this.dodgeBomb(it, c) : this.dodgeCrack(it, c));
+      if (wait > 0) continue;
+      if (m.bombs.includes(c)) this.dodgeBomb(it, c);
+      else if (m.bites.includes(c)) this.dodgeBite(it, c);
+      else this.dodgeCrack(it, c);
     }
   }
 
@@ -175,7 +180,7 @@ export class AI {
     const f = this.f, m = this.m;
     const { along, side } = c.where(f.pos);
     if (along < -GROUND_MARGIN || along > c.length + GROUND_MARGIN) return;
-    const s = side < 0 ? -1 : 1, out = c.half + GROUND_MARGIN - Math.abs(side);
+    const s = side < 0 ? -1 : 1, out = c.halfAt(along) + GROUND_MARGIN - Math.abs(side);
     // the way off the path, to the side this fighter is already on
     const wx = c.dir.z * s, wz = -c.dir.x * s;
     if (out <= 0) {
@@ -192,6 +197,19 @@ export class AI {
     const canStep = dry && out / f.def.speed + 0.08 < time;
     // a jump lasts about 0.7 seconds, so wait until the crack is close
     if (!canStep && f.onGround && time < 0.25) it.jump = true;
+  }
+
+  // His aim follows until just before the strike, so keep running across it. With
+  // nowhere to run, jump as he strikes.
+  dodgeBite(it, b) {
+    const f = this.f, m = this.m;
+    if (f.action || f.data.rooted) return;
+    const dx = f.pos.x - b.owner.pos.x, dz = f.pos.z - b.owner.pos.z, d = Math.hypot(dx, dz) || 1;
+    const dry = (s) => m.terrain.isLand(f.pos.x + (dz / d) * s * 2, f.pos.z - (dx / d) * s * 2, 0.3);
+    const s = [this.strafe, -this.strafe].find(dry);
+    it.attack = it.p1 = it.p2 = false;
+    if (s) { it.mx = (dz / d) * s; it.mz = (-dx / d) * s; }
+    else if (f.onGround && b.wait < 0.15) it.jump = true;
   }
 
   // Nobody knows where the bomb will stop, so clear the whole line it is on.
@@ -323,6 +341,8 @@ export class AI {
     if (id === 'blaze' && this.f.cooldowns[1] <= 0) return 6;
     if (id === 'bomby' && this.f.cooldowns[0] <= 0) return 8;
     if (id === 'bomby' && this.f.cooldowns[1] <= 0) return 5;
+    if (id === 'mystery' && this.f.cooldowns[0] <= 0) return 3;
+    if (id === 'mystery' && this.f.cooldowns[1] <= 0) return 6;
     if (id === 'reaper' && this.f.data.hasScythe) return 1.6;
     return 1.15;
   }
@@ -370,7 +390,13 @@ export class AI {
       }
       if (f.cooldowns[1] <= 0 && d < CHASING_BOMB.range && usePower()) { it.p2 = true; return; }
     }
-    if (d < 1.7 && Math.random() < L.attackRate) { it.attack = true; return; }
+    if (id === 'mystery') {
+      // the slam needs someone in front of him, on the ground
+      if (f.cooldowns[0] <= 0 && f.onGround && facing && tg.onGround && d < HEAD_SLAM.length - 1 && usePower()) { it.p1 = true; return; }
+      if (f.cooldowns[1] <= 0 && f.onGround && d > 1.5 && d < SNIFF_BITE.range - 0.5 && usePower() && Math.random() < 0.6) { it.p2 = true; return; }
+    }
+    // long arms land a punch from farther away
+    if (d < (id === 'mystery' ? 2.1 : 1.7) && Math.random() < L.attackRate) { it.attack = true; return; }
     if (tg.onGround === false && d < 2.5 && Math.random() < 0.3) it.jump = true;
     if (this.incomingFire() && Math.random() < L.block) it.jump = true;
   }

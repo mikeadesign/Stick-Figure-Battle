@@ -54,6 +54,11 @@ export function stance(t, style = 'fists') {
     // long arms held out wide and curling up, like in the drawing
     Object.assign(base, { lean: 0.02, twist: 0.05, lsF: 0.15, lsO: 1.05 + b * 0.05, le: 1.25, rsF: 0.15, rsO: 1.05 - b * 0.05, re: 1.25, lhO: 0.16, rhO: 0.16, headPitch: -0.05, headRoll: b * 0.04 });
   }
+  if (style === 'mystery') {
+    // hunched over, both long arms reaching out in front and swaying
+    const w = Math.sin(t * 2.4) * 0.12;
+    Object.assign(base, { lean: 0.26, twist: 0.06, lsF: 1.15 + w, lsO: 0.22, le: 0.25, rsF: 0.95 - w, rsO: 0.28, re: 0.3, lhO: 0.14, rhO: 0.16, lk: 0.45, rk: 0.4, headPitch: -0.16, headRoll: w * 0.8 });
+  }
   if (style === 'scythe') {
     Object.assign(base, { twist: 0.45, lsF: 0.9, lsO: -0.1, le: 1.2, rsF: 0.7, rsO: 0.0, re: 1.0, lean: 0.14 });
   }
@@ -203,6 +208,22 @@ export const ACTIONS = {
     [0.22, { lsF: 1.4, lsO: 1.7, le: 0.1, rsF: 1.4, rsO: 1.7, re: 0.1, lean: -0.3, headPitch: -0.3, hipY: 0.03 }],
     [0.3, { lsF: 1.5, lsO: -0.05, le: 0.1, rsF: 1.5, rsO: -0.05, re: 0.1, lean: 0.25, hipY: -0.15, lk: 0.8, rk: 0.8, lhF: 0.4, rhF: 0.4 }],
     [0.6, { lsF: 1.5, lsO: -0.05, le: 0.1, rsF: 1.5, rsO: -0.05, re: 0.1, lean: 0.25, hipY: -0.15, lk: 0.8, rk: 0.8, lhF: 0.4, rhF: 0.4 }],
+  ],
+  // his neck and arms do the rest, see src/game/mystery.js
+  headSlam: [
+    [0, { lean: 0.2, lsF: 0.9, rsF: 0.8, le: 0.4, re: 0.4 }],
+    [0.3, { lean: -0.35, twist: 0, hipY: 0.03, headPitch: -0.1, lsF: 0.2, rsF: 0.2, lsO: 0.6, rsO: 0.6, le: 0.9, re: 0.9, lhF: 0.3, rhF: -0.2 }],
+    [0.55, { lean: 0.5, twist: 0, hipY: -0.25, headPitch: 0, lsF: 1.3, rsF: 1.3, lsO: 0.2, rsO: 0.2, le: 0.05, re: 0.05, lhF: 0.8, lk: 1.2, rhF: -0.4, rk: 0.8 }],
+    [0.95, { lean: 0.5, twist: 0, hipY: -0.25, headPitch: 0, lsF: 1.3, rsF: 1.3, lsO: 0.2, rsO: 0.2, le: 0.05, re: 0.05, lhF: 0.8, lk: 1.2, rhF: -0.4, rk: 0.8 }],
+    [1.15, {}],
+  ],
+  sniff: [
+    [0, { lean: 0.3, headPitch: -0.3 }],
+    [0.15, { lean: 0.42, headPitch: -0.55, twist: 0, lsF: -0.4, rsF: -0.4, lsO: 0.4, rsO: 0.4, le: 0.3, re: 0.3, lhF: 0.5, lk: 0.7 }],
+    [0.3, { lean: 0.34, headPitch: -0.3, twist: 0, lsF: -0.5, rsF: -0.5, lsO: 0.4, rsO: 0.4, le: 0.3, re: 0.3, lhF: 0.5, lk: 0.7 }],
+    [0.45, { lean: -0.1, headPitch: 0, twist: 0, lsF: -0.6, rsF: -0.6, lsO: 0.5, rsO: 0.5, le: 0.3, re: 0.3, lhF: 0.5, lk: 0.7 }],
+    [0.6, { lean: 0.6, headPitch: -0.5, twist: 0, lsF: -0.9, rsF: -0.9, lsO: 0.4, rsO: 0.4, le: 0.1, re: 0.1, lhF: 0.8, lk: 0.9, rhF: -0.5 }],
+    [2, { lean: 0.6, headPitch: -0.5, twist: 0, lsF: -0.9, rsF: -0.9, lsO: 0.4, rsO: 0.4, le: 0.1, re: 0.1, lhF: 0.8, lk: 0.9, rhF: -0.5 }],
   ],
   dash: [
     [0, { lean: 0.95, lsF: -1.0, lsO: 0.3, rsF: -1.0, rsO: 0.3, le: 0.2, re: 0.2, lhF: -0.5, lk: 0.8, rhF: 0.4, rk: 1.2, headPitch: -0.5 }],
